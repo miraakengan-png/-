@@ -439,7 +439,7 @@
   }
   function mkChart(canvas, cfg) {
     if (typeof Chart === 'undefined' || !canvas) return null;
-    const c = new Chart(canvas.getContext('2d'), cfg); S.charts.push(c); return c;
+    Chart.defaults.font.family = '"Times New Roman", Times, "Liberation Serif", serif'; const c = new Chart(canvas.getContext('2d'), cfg); S.charts.push(c); return c;
   }
   function baseOpts(tc, extra) {
     return Object.assign({
@@ -888,8 +888,8 @@
     const dpr = 2, W = Math.max(...cv.map(c => c.width)) , pad = 24 * dpr, head = 56 * dpr, foot = 36 * dpr;
     const H = head + cv.reduce((a, c) => a + c.height + pad, 0) + foot, out = document.createElement('canvas'); out.width = W + pad * 2; out.height = H;
     const g = out.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, out.width, out.height);
-    g.fillStyle = '#0F172A'; g.font = `700 ${18 * dpr}px Onest, Arial, sans-serif`; g.fillText('ЖӨТТ · ' + t('title'), pad, 34 * dpr);
-    g.fillStyle = '#475569'; g.font = `${12 * dpr}px Onest, Arial, sans-serif`;
+    g.fillStyle = '#0F172A'; g.font = `700 ${18 * dpr}px "Times New Roman", Times, serif`; g.fillText('ЖӨТТ · ' + t('title'), pad, 34 * dpr);
+    g.fillStyle = '#475569'; g.font = `${12 * dpr}px "Times New Roman", Times, serif`;
     let y = head;
     cv.forEach(c => {
       const tmp = document.createElement('canvas'); tmp.width = c.width; tmp.height = c.height; const tg = tmp.getContext('2d');

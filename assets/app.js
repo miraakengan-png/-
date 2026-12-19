@@ -1474,6 +1474,7 @@
       function initL1L2Chart() {
         if (state.chartsReady.l1l2 || typeof Chart === 'undefined') return;
         const ctx = document.getElementById('chart-l1-l2').getContext('2d');
+        Chart.defaults.font.family = '"Times New Roman", Times, "Liberation Serif", serif';
         chartL1L2 = new Chart(ctx, {
           type: 'line',
           data: {
