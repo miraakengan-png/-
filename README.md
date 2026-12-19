@@ -15,5 +15,5 @@ Yessenov University, 6B01501 Математика. Статикалық сайт
 
 ## Құрылым
 - `index.html`: бет
-- `assets/`: стильдер, скрипттер, three.js және Chart.js (сыртқы CDN қолданылмайды), қаріптер (Onest, Noto Serif Display, Roboto Mono: қазақ әріптерін толық қолдайды)
+- `assets/`: стильдер, скрипттер, three.js және Chart.js (сыртқы CDN қолданылмайды). Қаріп: Times New Roman (қазақ әріптерін толық қолдайды)
 - `data/survey_google_forms.csv`: сауалнама деректері (анонимді: курс пен уақыты ғана)
