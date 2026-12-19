@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ЖӨТТ · 3D Ғылыми Зертхана — Yessenov University</title>
+  <meta name="description" content="ЖИ есептеген деректерді тексеру: 3D обсерватория, 3D зертхана, CSV және L1/L2 аудит, Google Forms сауалнамасын талдау студиясы. Yessenov University, 6B01501 Математика." />
+  <meta name="theme-color" content="#0B1326" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="ЖӨТТ · 3D Ғылыми Зертхана — Yessenov University" />
+  <meta property="og:description" content="ЖИ есептеген деректерді тексеру: 3D обсерватория, L1/L2 аудит және сауалнама талдау студиясы." />
+  <meta property="og:image" content="og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <script src="assets/vendor/three.min.js" defer></script>
+  <script src="assets/vendor/chart.umd.min.js" defer></script>
+  <link rel="stylesheet" href="assets/fonts.css" />
+  <link rel="stylesheet" href="assets/tailwind.css" />
+  <link rel="stylesheet" href="assets/legacy.css" />
+</head>
+<body class="pb-28">
+  <!-- Toast -->
+  <div id="toast" class="toast-box glass-panel rounded-xl px-4 py-3 text-xs font-semibold flex items-center gap-2.5">
+    <span class="inline-block w-2.5 h-2.5 rounded-full" style="background: var(--accent-ok);"></span>
+    <span id="toast-msg">Орындалды</span>
+  </div>
+
+  <!-- Top Studio Header -->
+  <header class="sticky top-0 z-40 glass-panel border-x-0 border-t-0">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- University Logo + Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="logo-badge w-10 h-10 rounded-xl flex items-center justify-center p-1.5 shrink-0">
+          <img src="assets/logo.png"
+               alt="Yessenov University логотипі"
+               class="max-w-full max-h-full object-contain" />
+        </div>
+        <div class="leading-tight truncate">
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-base tracking-tight">ЖӨТТ · 3D</span>
+            <span class="hidden 2xl:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
+                  style="background: var(--accent-ok-bg); color: var(--accent-ok);">
+              Yessenov · 6B01501
+            </span>
+          </div>
+          <p class="hidden 2xl:block text-[11px] truncate" style="color: var(--ink-muted);" data-i18n="brandSub">
+            Ғылыми деректерді ЖИ-мен өңдеудің 3D зертханасы
+          </p>
+        </div>
+      </div>
+
+      <!-- 5-Module Navigation -->
+      <nav id="desktop-nav" class="hidden lg:flex items-center gap-1" aria-label="Негізгі бөлімдер">
+        <button data-mod="1" data-i18n="nav1" class="nav-pill active px-3.5 py-2 rounded-xl text-xs font-bold">1. 3D Обсерватория</button>
+        <button data-mod="2" data-i18n="nav2" class="nav-pill px-3.5 py-2 rounded-xl text-xs font-bold">2. 3D Зертхана</button>
+        <button data-mod="3" data-i18n="nav3" class="nav-pill px-3.5 py-2 rounded-xl text-xs font-bold">3. CSV &amp; L1/L2 Аудит</button>
+        <button data-mod="4" data-i18n="nav4" class="nav-pill px-3.5 py-2 rounded-xl text-xs font-bold">4. Сауалнама &amp; Сынақ</button>
+        <button data-mod="5" data-i18n="nav5" class="nav-pill px-3.5 py-2 rounded-xl text-xs font-bold">5. «ЖӨТТ» Генератор</button>
+      </nav>
+
+      <!-- Right Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="lang-switch" class="lang-switch" role="group" aria-label="Тіл / Язык" title="Тіл: Қазақша / Русский (L)">
+          <button type="button" data-lang="kk" class="active" aria-pressed="true">ҚАЗ</button>
+          <button type="button" data-lang="ru" aria-pressed="false">РУС</button>
+        </div>
+        <button id="btn-fullscreen"
+                class="hidden sm:flex sub-pill px-2.5 py-1.5 rounded-xl text-xs font-bold items-center gap-1"
+                title="Проекторға толық экран (F)">
+          <span>⛶</span>
+          <span class="hidden xl:inline" data-i18n="btnScreen">Экран</span>
+        </button>
+        <button id="theme-toggle"
+                class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
+                title="Қараңғы Обсерватория / Күндізгі Студия (T)">
+          <span id="theme-icon">☀</span>
+          <span class="hidden sm:inline" id="theme-label">Күндізгі</span>
+        </button>
+        <button id="mobile-menu-btn"
+                class="lg:hidden sub-pill px-3 py-1.5 rounded-xl text-xs font-bold" data-i18n="btnMenu">
+          Мәзір ▾
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Nav -->
+    <div id="mobile-nav" class="hidden lg:hidden px-4 pb-3 pt-1.5 border-t" style="border-color: var(--border);">
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+        <button data-mod="1" data-i18n="nav1" class="nav-pill active px-3 py-2 rounded-xl text-xs font-bold text-left">1. 3D Обсерватория</button>
+        <button data-mod="2" data-i18n="nav2" class="nav-pill px-3 py-2 rounded-xl text-xs font-bold text-left">2. 3D Зертхана</button>
+        <button data-mod="3" data-i18n="nav3m" class="nav-pill px-3 py-2 rounded-xl text-xs font-bold text-left">3. CSV &amp; L1/L2</button>
+        <button data-mod="4" data-i18n="nav4" class="nav-pill px-3 py-2 rounded-xl text-xs font-bold text-left">4. Сауалнама &amp; Сынақ</button>
+        <button data-mod="5" data-i18n="nav5" class="nav-pill px-3 py-2 rounded-xl text-xs font-bold text-left">5. «ЖӨТТ» Генератор</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+    <!-- 4-FACT QUICK-STATS BAR (Inspired by cover facts strip, interactive) -->
+    <section id="facts-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3 no-print" aria-label="Жобаның 4 негізгі фактісі">
+      <button type="button" data-fact-mod="1" class="fact-card active-fact solid-card rounded-2xl px-4 py-3.5" style="--fact-accent: var(--accent-ok);">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="mono-num text-2xl sm:text-3xl font-extrabold tracking-tight" style="color: var(--accent-ok);">462</span>
+          <span class="mono-num text-[10px] font-bold px-2 py-0.5 rounded-full" style="background: var(--accent-ok-bg); color: var(--accent-ok);" data-i18n="fact1Tag">98,9% дәлдік</span>
+        </div>
+        <div class="text-xs font-bold mt-1" data-i18n="fact1Title">ЖИ қатесінің ықтималдығын анықтадық</div>
+        <div class="text-[11px] mt-0.5" style="color: var(--ink-muted);" data-i18n="fact1Sub">457 дәл жауап · 5 «сенімді қате» (1,1%)</div>
+      </button>
+
+      <button type="button" data-fact-mod="2" class="fact-card solid-card rounded-2xl px-4 py-3.5" style="--fact-accent: var(--navy);">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="mono-num text-2xl sm:text-3xl font-extrabold tracking-tight" style="color: var(--navy);">3 × 7</span>
+          <span class="mono-num text-[10px] font-bold px-2 py-0.5 rounded-full" style="background: rgba(59,130,246,0.14); color: var(--navy);" data-i18n="fact2Tag">Соқыр тест</span>
+        </div>
+        <div class="text-xs font-bold mt-1" data-i18n="fact2Title">Үш модельді тәуелсіз сынадық</div>
+        <div class="text-[11px] mt-0.5" style="color: var(--ink-muted);" data-i18n="fact2Sub">Iris 150, Wine 178 · 3D зертхана</div>
+      </button>
+
+      <button type="button" data-fact-mod="3" class="fact-card solid-card rounded-2xl px-4 py-3.5" style="--fact-accent: var(--accent-gold);">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="mono-num text-2xl sm:text-3xl font-extrabold tracking-tight" style="color: var(--accent-gold);">20</span>
+          <span class="mono-num text-[10px] font-bold px-2 py-0.5 rounded-full" style="background: var(--accent-gold-bg); color: var(--accent-gold);" data-i18n="fact3Tag">L2 = 100%</span>
+        </div>
+        <div class="text-xs font-bold mt-1" data-i18n="fact3Title">Екі деңгейлі тексеруді дәлелдедік</div>
+        <div class="text-[11px] mt-0.5" style="color: var(--ink-muted);" data-i18n="fact3Sub">Қайта есептеу 100% қатені ұстады</div>
+      </button>
+
+      <button type="button" data-fact-mod="4" class="fact-card solid-card rounded-2xl px-4 py-3.5" style="--fact-accent: var(--accent-err);">
+        <div class="flex items-baseline justify-between gap-2">
+          <span id="fact4-alpha" class="mono-num text-2xl sm:text-3xl font-extrabold tracking-tight" style="color: var(--accent-err);">α = 0,91</span>
+          <span class="mono-num text-[10px] font-bold px-2 py-0.5 rounded-full" style="background: var(--accent-err-bg); color: var(--accent-err);" id="fact4-n">n = 25</span>
+        </div>
+        <div class="text-xs font-bold mt-1" data-i18n="fact4Title">25 студенттің тәжірибесін зерттедік</div>
+        <div class="text-[11px] mt-0.5" style="color: var(--ink-muted);" data-i18n="fact4Sub">64% дайын алгоритм қажет деді</div>
+      </button>
+    </section>
+
+    <!-- SHARED PHOTOREALISTIC 3D STAGE (Modules 1 & 2) -->
+    <section id="shared-3d-wrapper" class="space-y-4">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-widest mb-1.5 flex items-center gap-2" style="color: var(--accent-ok);" id="scene-eyebrow">
+            1-ДӘЛЕЛ ЖӘНЕ 2-ДӘЛЕЛ · ТӘУЕЛСІЗ СОҚЫР ҚАЙТАЛАУ (462 ЖАУАП)
+          </div>
+          <h1 class="serif-title text-2xl sm:text-4xl font-bold leading-tight" id="scene-title">
+            462 жауаптың 3D обсерваториясы және «Сенімді қате»
+          </h1>
+          <p class="text-sm mt-1.5 max-w-3xl leading-relaxed" style="color: var(--ink-muted);" id="scene-subtitle">
+            3 модель × 7 соқыр жүргізу = 462 жауап. Бирюза сфералар — эталонмен дәл сәйкестік (98,9%), жарқыраған қызыл кристалдар — ЖИ «Жоғары сенімділікпен» жіберген қателер. Кез келген белгіні шертіңіз.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <div id="obs-mode-switch" class="lang-switch" role="group" aria-label="3D режим">
+            <button type="button" data-obsmode="towers" class="active" data-i18n="modeTowers">🏙️ Мұнаралар</button>
+            <button type="button" data-obsmode="conveyor" data-i18n="modeConveyor">⚡ Конвейер</button>
+          </div>
+          <button id="btn-toggle-pins" data-i18n="btnPins" class="sub-pill active px-3 py-1.5 rounded-xl text-xs font-bold">
+            ◈ 3D Белгілер
+          </button>
+          <button id="btn-reset-cam" data-i18n="btnCam" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold">
+            ↺ Камера
+          </button>
+          <button id="btn-autorotate" class="sub-pill active px-3 py-1.5 rounded-xl text-xs font-bold">
+            ⟳ Айналу
+          </button>
+        </div>
+      </div>
+
+      <!-- 3D Viewport + Side Inspector -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <!-- 3D Canvas Stage -->
+        <div class="lg:col-span-8 relative">
+          <div id="viewport-3d">
+            <canvas id="three-canvas" class="w-full h-full block"></canvas>
+
+            <!-- Live 3D Projected HTML Pins Container -->
+            <div id="pins-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+            <!-- Top-left HUD -->
+            <div class="absolute top-3.5 left-3.5 flex flex-wrap items-center gap-2 pointer-events-none z-20">
+              <span class="glass-panel px-3 py-1 rounded-full text-[11px] font-bold mono-num flex items-center gap-1.5" id="hud-badge">
+                <span class="w-2 h-2 rounded-full animate-pulse" style="background: var(--accent-ok);"></span>
+                3D Шыны Мұнаралар · 7 жүргізу
+              </span>
+              <span class="glass-panel px-2.5 py-1 rounded-full text-[11px]" style="color: var(--ink-muted);" data-i18n="hudHint">
+                Сүйреу — айналдыру · Дөңгелек — zoom
+              </span>
+            </div>
+
+            <!-- Hover Tooltip -->
+            <div id="canvas-tooltip"
+                 class="hidden absolute z-30 glass-panel px-3 py-2 rounded-xl text-xs pointer-events-none max-w-[240px]">
+            </div>
+
+            <!-- Bottom-left Legend -->
+            <div id="hud-legend" class="absolute bottom-3.5 left-3.5 glass-panel px-3.5 py-2 rounded-xl flex flex-wrap items-center gap-3.5 text-[11px] z-20">
+              <span class="flex items-center gap-1.5 font-medium">
+                <span class="w-2.5 h-2.5 rounded-full" style="background: #2DD4BF; box-shadow: 0 0 8px #2DD4BF;"></span>
+                Сәйкес (457 · 98,9%)
+              </span>
+              <span class="flex items-center gap-1.5 font-medium">
+                <span class="w-2.5 h-2.5 rotate-45 inline-block" style="background: #F87171; box-shadow: 0 0 8px #F87171;"></span>
+                Ауытқу (5 · 1,1%)
+              </span>
+              <span class="flex items-center gap-1.5 font-medium">
+                <span class="w-2.5 h-2.5 rounded-full" style="background: #3B82F6;"></span>
+                3 Эталон ядросы (A/B/C)
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Contextual Inspector -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+          <!-- MODULE 1 INSPECTOR -->
+          <div id="inspector-mod-1" class="solid-card rounded-2xl p-5 flex-1 flex flex-col justify-between gap-4">
+            <div class="space-y-3.5">
+              <!-- Run Timeline Scrubber -->
+              <div class="rounded-xl p-3 border space-y-1.5" style="border-color: var(--border); background: var(--bg-surface);">
+                <div class="flex items-center justify-between text-[11px] font-bold">
+                  <span style="color: var(--ink-muted);">СОҚЫР ЖҮРГІЗУ ХРОНОЛОГИЯСЫ</span>
+                  <span class="mono-num" style="color: var(--accent-ok);" id="run-slider-label">7 / 7 жүргізу (462)</span>
+                </div>
+                <input id="run-slider" type="range" min="1" max="7" step="1" value="7" class="w-full" />
+              </div>
+
+              <!-- Model Filters -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--ink-muted);">Модель сүзгісі</span>
+                  <span class="mono-num text-xs font-bold" style="color: var(--accent-ok);" id="m1-visible-count">462 / 462</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5" id="model-filters">
+                  <button data-filter="all" class="sub-pill active px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Барлығы</button>
+                  <button data-filter="Haiku" class="sub-pill px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Haiku</button>
+                  <button data-filter="Sonnet" class="sub-pill px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Sonnet</button>
+                  <button data-filter="Opus" class="sub-pill px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Opus</button>
+                  <button data-filter="anomalies" class="sub-pill px-2.5 py-1.5 rounded-lg text-[11px] font-bold" style="color: var(--accent-err);">Тек 5 қате</button>
+                </div>
+              </div>
+
+              <!-- Dynamic AI Model Profile Card (Updates when clicking Haiku / Sonnet / Opus) -->
+              <div id="ai-profile-card" class="rounded-xl p-3.5 border space-y-2 transition-all"
+                   style="border-color: rgba(59,130,246,0.35); background: rgba(59,130,246,0.08);">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold" id="ai-prof-name">Барлық 3 ЖИ моделі (462 жауап)</span>
+                  <span class="mono-num text-[10px] font-bold px-2 py-0.5 rounded-md"
+                        style="background: var(--accent-ok-bg); color: var(--accent-ok);" id="ai-prof-score">98,9% дәл</span>
+                </div>
+                <p class="text-[11px] leading-relaxed" id="ai-prof-role">
+                  <b>Жобада не істеді:</b> 3 модельге 20 тапсырма соқыр берілді. 457/462 жауап дұрыс, бірақ 5 қате кетті — 4-еуінде ЖИ өзіне «Жоғары» сенімді болған.
+                </p>
+                <div class="text-[11px] leading-snug pt-1.5 border-t" style="border-color: var(--border); color: var(--ink-muted);" id="ai-prof-tip">
+                  <b>Комиссияға түйін:</b> Кез келген ЖИ-ды басып, оның жобадағы нақты рөлі мен әлсіз тұсын қараңыз.
+                </div>
+              </div>
+
+              <!-- Anomaly Inspector Card -->
+              <div class="rounded-xl p-4 border space-y-2.5" id="anomaly-card"
+                   style="border-color: rgba(248,113,113,0.35); background: var(--accent-err-bg);">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold mono-num px-2.5 py-0.5 rounded-md text-white"
+                        style="background: #DC2626;" id="anom-tag">Haiku 1 · Бірлік қатесі (12-тап.)</span>
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-md"
+                        style="background: var(--accent-gold-bg); color: var(--accent-gold);" id="anom-conf">Сенімділік: Жоғары</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="rounded-lg p-2.5 border" style="background: var(--bg-surface); border-color: var(--border);">
+                    <div class="text-[10px] uppercase font-bold" style="color: var(--ink-muted);">ЖИ жауабы</div>
+                    <div class="mono-num text-lg font-bold" style="color: var(--accent-err);" id="anom-ai">64,2</div>
+                  </div>
+                  <div class="rounded-lg p-2.5 border" style="background: var(--bg-surface); border-color: var(--border);">
+                    <div class="text-[10px] uppercase font-bold" style="color: var(--ink-muted);">Эталон (A/B/C)</div>
+                    <div class="mono-num text-lg font-bold" style="color: var(--accent-ok);" id="anom-ref">0,6415</div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between text-xs">
+                  <span style="color: var(--ink-muted);">Салыстырмалы ауытқу (δ):</span>
+                  <span class="mono-num font-extrabold text-sm" style="color: var(--accent-err);" id="anom-delta">9 908%</span>
+                </div>
+                <p class="text-xs leading-relaxed" id="anom-desc">
+                  Ықтималдықты (0–1) пайызбен (0–100) шатастыру — өлшем бірлігі қатесі. ЖИ мұны «Жоғары» сенімділікпен берген.
+                </p>
+              </div>
+
+              <!-- 5 Anomaly Quick Jump List -->
+              <div class="grid grid-cols-1 gap-1.5" id="anomaly-list"></div>
+            </div>
+          </div>
+
+          <!-- MODULE 2 INSPECTOR -->
+          <div id="inspector-mod-2" class="hidden solid-card rounded-2xl p-5 flex-1 flex flex-col justify-between gap-4">
+            <div class="space-y-4">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color: var(--ink-muted);">
+                  4 интерактивті 3D тәжірибе (H2 дәлелі)
+                </div>
+                <div class="grid grid-cols-2 gap-1.5" id="lab-exp-tabs">
+                  <button data-exp="t8" class="sub-pill active py-2 px-2.5 rounded-xl text-xs font-bold">T8: −999 құлауы</button>
+                  <button data-exp="t9" class="sub-pill py-2 px-2.5 rounded-xl text-xs font-bold">T9: СКО 4,5×</button>
+                  <button data-exp="t10" class="sub-pill py-2 px-2.5 rounded-xl text-xs font-bold">T10: Симпсон 3D</button>
+                  <button data-exp="iris" class="sub-pill py-2 px-2.5 rounded-xl text-xs font-bold">Iris (150) Кластер</button>
+                </div>
+              </div>
+
+              <div class="rounded-xl p-4 border space-y-3" style="border-color: var(--border); background: var(--bg-surface);">
+                <h3 class="font-bold text-base leading-snug" id="lab-card-title">T8: Жоқ мән коды (−999) ортаны бұзады</h3>
+                <p class="text-xs leading-relaxed" style="color: var(--ink-muted);" id="lab-card-desc">
+                  Деректердегі −999 коды сүзілмей, кәдімгі сан ретінде өңделсе (N=20), орташа мән жазықтығы 1,453-тен −98,0-ге күрт құлайды.
+                </p>
+
+                <button id="lab-toggle-btn"
+                        class="w-full py-3 px-4 rounded-xl text-xs font-extrabold text-white transition-all shadow-lg"
+                        style="background: #DC2626;">
+                  ⚡ −999 ақауын ҚОСУ (лас дерек)
+                </button>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div class="rounded-xl p-3 border" style="background: var(--bg-card); border-color: var(--border);">
+                    <div class="text-[10px] uppercase font-bold" style="color: var(--ink-muted);" id="lab-m1-label">Таза эталон (N=17)</div>
+                    <div class="mono-num text-lg font-extrabold mt-0.5" style="color: var(--accent-ok);" id="lab-m1-val">1,453</div>
+                  </div>
+                  <div class="rounded-xl p-3 border" style="background: var(--bg-card); border-color: var(--border);">
+                    <div class="text-[10px] uppercase font-bold" style="color: var(--ink-muted);" id="lab-m2-label">Ағымдағы күй</div>
+                    <div class="mono-num text-lg font-extrabold mt-0.5" style="color: var(--accent-ok);" id="lab-m2-val">1,453</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Simple Everyday Analogy for Commission -->
+              <div id="lab-analogy-box" class="rounded-xl p-3.5 text-xs leading-relaxed border space-y-1"
+                   style="border-color: rgba(45,212,191,0.35); background: var(--accent-ok-bg);">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider" style="color: var(--accent-ok);">
+                  💡 Комиссияға қарапайым мысал
+                </div>
+                <p id="lab-analogy-text" class="leading-relaxed">
+                  17 студенттің орташа нәтижесі 1,45 болсын. Келмеген 3 адамның орнына −999 коды жазылып қалса, бағдарлама орташа мәнді −98 деп қате шығарады!
+                </p>
+              </div>
+
+              <div class="rounded-xl p-3.5 text-xs leading-relaxed border"
+                   style="border-color: rgba(251,191,36,0.3); background: var(--accent-gold-bg);">
+                <span class="font-bold" style="color: var(--accent-gold);">Қосымша дәлел (T5):</span>
+                Статистикалық тестті қате таңдау <span class="mono-num font-bold">p-мәнді 70%-ға дейін</span> ығыстырады.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 1 LOWER KPI & TABLE -->
+    <section id="mod-1" class="module-section active space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="solid-card rounded-2xl p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--ink-muted);">Негізгі жүргізу (M1)</div>
+          <div class="mono-num text-2xl sm:text-3xl font-extrabold mt-1" style="color: var(--accent-ok);">66 / 66</div>
+          <p class="text-xs mt-1" style="color: var(--ink-muted);">Макс. δ = <span class="mono-num font-semibold">0,466%</span> · Орт. <span class="mono-num font-semibold">0,060%</span></p>
+        </div>
+        <div class="solid-card rounded-2xl p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--ink-muted);">Соқыр қайталау</div>
+          <div class="mono-num text-2xl sm:text-3xl font-extrabold mt-1" style="color: var(--accent-err);">457 / 462</div>
+          <p class="text-xs mt-1" style="color: var(--ink-muted);"><span class="mono-num font-semibold">98,9%</span> дәл · 4/7 жүргізуде қате бар</p>
+        </div>
+        <div class="solid-card rounded-2xl p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--ink-muted);">3 Эталон дәлдігі</div>
+          <div class="mono-num text-2xl sm:text-3xl font-extrabold mt-1" style="color: var(--navy);">1,0·10⁻¹⁴</div>
+          <p class="text-xs mt-1" style="color: var(--ink-muted);">A (Python) – B (SciPy) · C–B <span class="mono-num font-semibold">6,8·10⁻¹⁵</span></p>
+        </div>
+        <div class="solid-card rounded-2xl p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--ink-muted);">Әдебиет олқылығы</div>
+          <div class="mono-num text-2xl sm:text-3xl font-extrabold mt-1" style="color: var(--accent-gold);">15 → 0</div>
+          <p class="text-xs mt-1" style="color: var(--ink-muted);">11 шетелдік, 4 отандық · 0 алгоритм</p>
+        </div>
+      </div>
+
+      <div class="solid-card rounded-2xl p-5 overflow-x-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <h2 class="font-bold text-sm" data-i18n="m1TableTitle">7 соқыр жүргізудің жиынтық кестесі (Iris 150, Wine 178 · 20 тапсырма · 66 жауап)</h2>
+          <span class="text-xs mono-num" style="color: var(--ink-muted);">Кесте 8–9</span>
+        </div>
+        <table class="w-full text-xs text-left border-collapse min-w-[560px]">
+          <thead>
+            <tr class="border-b" style="border-color: var(--border); color: var(--ink-muted);">
+              <th class="py-2 pr-3 font-bold">Жүргізу</th>
+              <th class="py-2 px-3 font-bold">Сәйкес</th>
+              <th class="py-2 px-3 font-bold">Жуық</th>
+              <th class="py-2 px-3 font-bold">Қате</th>
+              <th class="py-2 px-3 font-bold">Макс. δ</th>
+              <th class="py-2 pl-3 font-bold">Негізгі ескерту</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y mono-num" style="border-color: var(--border);">
+            <tr><td class="py-2 pr-3 font-sans font-bold">Haiku 1</td><td class="py-2 px-3">65</td><td class="py-2 px-3">0</td><td class="py-2 px-3 font-bold" style="color:var(--accent-err)">1</td><td class="py-2 px-3 font-bold" style="color:var(--accent-err)">9 908%</td><td class="py-2 pl-3 font-sans" style="color:var(--ink-muted)">Бірлік қатесі: 64,2 vs 0,6415 (Сенімділік: Жоғары)</td></tr>
+            <tr><td class="py-2 pr-3 font-sans font-bold">Haiku 2</td><td class="py-2 px-3">65</td><td class="py-2 px-3 font-bold" style="color:var(--accent-gold)">1</td><td class="py-2 px-3">0</td><td class="py-2 px-3 font-bold" style="color:var(--accent-gold)">1,695%</td><td class="py-2 pl-3 font-sans" style="color:var(--ink-muted)">Төменгі квартиль ауытқуы: 5,8 vs 5,9 (Жоғары)</td></tr>
+            <tr><td class="py-2 pr-3 font-sans font-bold">Haiku 3</td><td class="py-2 px-3">65</td><td class="py-2 px-3">0</td><td class="py-2 px-3 font-bold" style="color:var(--accent-err)">1</td><td class="py-2 px-3">0,364%</td><td class="py-2 pl-3 font-sans" style="color:var(--ink-muted)">5 ақаудың 4-еуін ғана тапты (1 қайталану өтіп кетті)</td></tr>
+            <tr><td class="py-2 pr-3 font-sans font-bold">Sonnet 1</td><td class="py-2 px-3 font-bold" style="color:var(--accent-ok)">66</td><td class="py-2 px-3">0</td><td class="py-2 px-3">0</td><td class="py-2 px-3">0,364%</td><td class="py-2 pl-3 font-sans" style="color:var(--accent-ok)">Барлығы эталон шегінде</td></tr>
+            <tr><td class="py-2 pr-3 font-sans font-bold">Opus 1</td><td class="py-2 px-3">64</td><td class="py-2 px-3 font-bold" style="color:var(--accent-gold)">1</td><td class="py-2 px-3 font-bold" style="color:var(--accent-err)">1</td><td class="py-2 px-3 font-bold" style="color:var(--accent-err)">36,5%</td><td class="py-2 pl-3 font-sans" style="color:var(--ink-muted)">Стандартты қате (36,5%) және сенім шегі (1,922%) — Жоғары</td></tr>
+            <tr><td class="py-2 pr-3 font-sans font-bold">Opus 2</td><td class="py-2 px-3 font-bold" style="color:var(--accent-ok)">66</td><td class="py-2 px-3">0</td><td class="py-2 px-3">0</td><td class="py-2 px-3">0,466%</td><td class="py-2 pl-3 font-sans" style="color:var(--accent-ok)">Барлығы эталон шегінде</td></tr>
+            <tr><td class="py-2 pr-3 font-sans font-bold">Opus 3</td><td class="py-2 px-3 font-bold" style="color:var(--accent-ok)">66</td><td class="py-2 px-3">0</td><td class="py-2 px-3">0</td><td class="py-2 px-3">0,466%</td><td class="py-2 pl-3 font-sans" style="color:var(--accent-ok)">Барлығы эталон шегінде</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MODULE 2 LOWER CARDS -->
+    <section id="mod-2" class="module-section">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="solid-card rounded-2xl p-4">
+          <div class="text-xs font-bold" style="color: var(--accent-err);">T8 · Жоқ мән коды (−999)</div>
+          <div class="mono-num text-xl font-extrabold mt-1">−98,0 <span class="text-xs font-normal" style="color:var(--ink-muted)">vs</span> <span style="color:var(--accent-ok)">1,453</span></div>
+          <p class="text-xs mt-1" style="color: var(--ink-muted);">Код сүзілмесе орта мән теріс аймаққа құлап, бүкіл ғылыми қорытындыны бұзады.</p>
+        </div>
+        <div class="solid-card rounded-2xl p-4">
+          <div class="text-xs font-bold" style="color: var(--accent-err);">T9 · 2 жазу қатесі (лақтыру)</div>
+          <div class="mono-num text-xl font-extrabold mt-1">2,78 <span class="text-xs font-normal" style="color:var(--ink-muted)">vs</span> <span style="color:var(--accent-ok)">0,613</span> <span class="text-xs font-bold" style="color:var(--accent-err)">(4,5×)</span></div>
+          <p class="text-xs mt-1" style="color: var(--ink-muted);">Екі ондық үтір ығысуы стандартты ауытқуды 4,5 есе ісіндіреді.</p>
+        </div>
+        <div class="solid-card rounded-2xl p-4">
+          <div class="text-xs font-bold" style="color: var(--navy);">T10 · Симпсон парадоксы</div>
+          <div class="mono-num text-xl font-extrabold mt-1">62,7% &lt; 80% <span class="text-xs font-normal" style="color:var(--ink-muted)">→</span> <span style="color:var(--accent-ok)">90% &gt; 85%</span></div>
+          <p class="text-xs mt-1" style="color: var(--ink-muted);">Жалпы кестеде B басым, бірақ екі топшада да A жоғары (90%&gt;85% және 60%&gt;55%).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 3: REAL CSV UPLOAD + L1/L2 AUDIT ENGINE + SHA-256 + ERROR INJECTION -->
+    <section id="mod-3" class="module-section space-y-6">
+      <div>
+        <div class="text-[11px] font-bold uppercase tracking-widest mb-1.5" style="color: var(--accent-ok);">
+          НАҚТЫ ЖҰМЫС ІСТЕЙТІН АУДИТ ҚОЗҒАЛТҚЫШЫ · SHA-256 &amp; КЕСТЕ 16
+        </div>
+        <h1 class="serif-title text-2xl sm:text-4xl font-bold">
+          CSV жүктеу, L1 / L2 Автоматты Тексергіш және Қате Симуляторы
+        </h1>
+        <p class="text-sm mt-1.5 max-w-3xl" style="color: var(--ink-muted);">
+          Кез келген <code>.csv</code> файлын сүйреп тастаңыз немесе дерек енгізіңіз — платформа L1 ақауларын (жол нөмірімен), L2 нақты эталонын (Mean, Median, SD, Q1, 95% СА) және криптографиялық SHA-256 хэшін лезде есептейді.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Real CSV + L1/L2 Engine -->
+        <div class="lg:col-span-6 solid-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-base">Тірі L1 / L2 Аудит Қозғалтқышы</h2>
+            <div class="flex flex-wrap gap-1.5" id="calc-presets">
+              <button data-preset="t8" class="sub-pill active px-2.5 py-1 rounded-lg text-[11px] font-bold">T8 (−999)</button>
+              <button data-preset="t9" class="sub-pill px-2.5 py-1 rounded-lg text-[11px] font-bold">T9 (лақтыру)</button>
+              <button data-preset="iris" class="sub-pill px-2.5 py-1 rounded-lg text-[11px] font-bold">Iris үлгісі</button>
+            </div>
+          </div>
+
+          <!-- Real CSV Drag-and-Drop Zone -->
+          <div id="csv-drop-zone" class="drop-zone rounded-xl p-3.5 text-center cursor-pointer">
+            <input id="csv-file-input" type="file" accept=".csv,.txt" class="hidden" />
+            <div class="text-xs font-bold">📂 Өз <code>.csv</code> файлыңызды сүйреп әкеліңіз немесе шертіп таңдаңыз</div>
+            <div class="text-[11px] mt-0.5" style="color: var(--ink-muted);" id="csv-file-status">
+              Браузерде тікелей талданады · Деректер сыртқа жіберілмейді
+            </div>
+          </div>
+
+          <!-- Dynamic CSV Column Picker (appears when CSV loaded) -->
+          <div id="csv-col-wrap" class="hidden flex items-center gap-2">
+            <label for="csv-col-select" class="text-xs font-bold shrink-0" style="color: var(--ink-muted);">CSV бағаны:</label>
+            <select id="csv-col-select" class="flex-1 rounded-xl px-3 py-1.5 text-xs font-semibold border"
+                    style="background: var(--bg-surface); border-color: var(--border); color: var(--ink);"></select>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label for="calc-data" class="block text-xs font-bold mb-1" style="color: var(--ink-muted);">
+                Сандық деректер қатары (өзгертіп тексеруге болады):
+              </label>
+              <textarea id="calc-data" rows="3"
+                        class="w-full rounded-xl p-3 text-xs mono-num border focus:outline-none"
+                        style="background: var(--bg-surface); border-color: var(--border); color: var(--ink);">1.4, 1.5, 1.3, 1.6, 1.4, 1.5, 1.4, 1.5, 1.3, 1.5, 1.6, 1.4, 1.5, 1.4, 1.5, 1.4, 1.5, -999, -999, -999</textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="calc-metric" class="block text-xs font-bold mb-1" style="color: var(--ink-muted);">Тексерілетін шама:</label>
+                <select id="calc-metric" class="w-full rounded-xl px-3 py-2 text-xs font-bold border"
+                        style="background: var(--bg-surface); border-color: var(--border); color: var(--ink);">
+                  <option value="mean">Орташа мән (Mean)</option>
+                  <option value="median">Медиана (Median)</option>
+                  <option value="sd">Стандартты ауытқу (SD)</option>
+                  <option value="q1">1-квартиль (Q1)</option>
+                </select>
+              </div>
+              <div>
+                <label for="calc-ai-val" class="block text-xs font-bold mb-1" style="color: var(--ink-muted);">ЖИ берген жауап:</label>
+                <input id="calc-ai-val" type="number" step="any" value="-98.0"
+                       class="w-full rounded-xl px-3 py-2 text-xs mono-num font-bold border"
+                       style="background: var(--bg-surface); border-color: var(--border); color: var(--ink);" />
+              </div>
+            </div>
+
+            <button id="btn-run-verify"
+                    class="w-full py-2.5 rounded-xl text-xs font-extrabold text-white shadow-lg transition-opacity hover:opacity-95"
+                    style="background: var(--navy-solid);">
+              ▶ L1 + L2 Толық аудитті және SHA-256 іске қосу
+            </button>
+          </div>
+
+          <!-- Rich Audit Output -->
+          <div id="verify-output" class="rounded-xl p-4 border space-y-3" style="background: var(--bg-surface); border-color: var(--border);">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--ink-muted);">Аудит вердикті</span>
+              <span id="v-verdict" class="px-3 py-1 rounded-full text-xs font-extrabold text-white" style="background: #DC2626;">
+                ✕ ҚАТЕ (δ &gt; 5%)
+              </span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="rounded-lg p-2.5 border" style="background: var(--bg-card); border-color: var(--border);">
+                <div class="text-[10px]" style="color: var(--ink-muted);">Таза N / Жалпы</div>
+                <div class="mono-num text-sm font-bold" id="v-n">17 / 20</div>
+              </div>
+              <div class="rounded-lg p-2.5 border" style="background: var(--bg-card); border-color: var(--border);">
+                <div class="text-[10px]" style="color: var(--ink-muted);">L2 Эталон</div>
+                <div class="mono-num text-sm font-bold" style="color: var(--accent-ok);" id="v-ref">1.453</div>
+              </div>
+              <div class="rounded-lg p-2.5 border" style="background: var(--bg-card); border-color: var(--border);">
+                <div class="text-[10px]" style="color: var(--ink-muted);">Ауытқу δ</div>
+                <div class="mono-num text-sm font-bold" style="color: var(--accent-err);" id="v-delta">6844.7%</div>
+              </div>
+              <div class="rounded-lg p-2.5 border" style="background: var(--bg-card); border-color: var(--border);">
+                <div class="text-[10px]" style="color: var(--ink-muted);">95% СА (таза)</div>
+                <div class="mono-num text-[11px] font-bold mt-0.5" id="v-ci">[1.40; 1.50]</div>
+              </div>
+            </div>
+            <div class="text-xs space-y-1 leading-relaxed" id="v-l1-notes"></div>
+            <div class="pt-2 border-t flex items-center justify-between gap-2 text-[10px] mono-num" style="border-color: var(--border); color: var(--ink-muted);">
+              <span class="truncate" id="v-sha256">SHA-256: есептелуде...</span>
+              <button id="btn-send-to-gen" class="shrink-0 font-sans font-bold underline" style="color: var(--accent-ok);">
+                Декларацияға жіберу →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Error Injection Simulation Curve (Table 16) -->
+        <div class="lg:col-span-6 solid-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-bold text-base">Қатені ұстау тиімділігі: L1 vs L2 (Кесте 16)</h2>
+              <span class="text-[11px] mono-num font-bold px-2.5 py-0.5 rounded-full" style="background: var(--accent-ok-bg); color: var(--accent-ok);">
+                Жалған дабыл: L1 0/39 · L2 0/48
+              </span>
+            </div>
+
+            <div class="relative h-72">
+              <canvas id="chart-l1-l2"></canvas>
+            </div>
+
+            <div class="rounded-xl p-4 border space-y-2.5" style="background: var(--bg-surface); border-color: var(--border);">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span>Енгізілген салыстырмалы қате деңгейі (δ):</span>
+                <span class="mono-num text-sm font-extrabold" style="color: var(--accent-ok);" id="sim-delta-label">5%</span>
+              </div>
+              <input id="sim-delta-slider" type="range" min="0" max="7" step="1" value="3" class="w-full" />
+              <div class="grid grid-cols-2 gap-3 pt-1">
+                <div class="rounded-lg p-3 border" style="background: var(--bg-card); border-color: var(--border);">
+                  <div class="text-[10px] uppercase font-bold" style="color: var(--ink-muted);">L1 (экспресс) ұстауы</div>
+                  <div class="mono-num text-2xl font-extrabold" style="color: var(--accent-err);" id="sim-l1-rate">18,1%</div>
+                </div>
+                <div class="rounded-lg p-3 border" style="background: var(--bg-card); border-color: var(--border);">
+                  <div class="text-[10px] uppercase font-bold" style="color: var(--ink-muted);">L2 (балама есеп, 1%)</div>
+                  <div class="mono-num text-2xl font-extrabold" style="color: var(--accent-ok);" id="sim-l2-rate">100%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 4: SURVEY STUDIO (CSV → таблица, графиктер) + INTERPRETATION + COMMISSION LIVE CHALLENGE -->
+    <section id="mod-4" class="module-section space-y-6">
+      <div>
+        <div class="text-[11px] font-bold uppercase tracking-widest mb-1.5" style="color: var(--accent-ok);" data-i18n="m4Eyebrow">
+          4-ДӘЛЕЛ · GOOGLE FORMS · КЕСТЕ 11 · ТІРІ СЫНАҚ
+        </div>
+        <h1 class="serif-title text-2xl sm:text-4xl font-bold" data-i18n="m4Title">
+          Студенттер сауалнамасы, p-мән тренажері және Комиссия сынағы
+        </h1>
+        <p class="text-sm mt-1.5 max-w-3xl" style="color: var(--ink-muted);" data-i18n="m4Sub">
+          Алгоритм сұрайтындар көп, бірақ практикалық тапсырмада дұрыс шешкендер аз. Төменде сауалнама деректерін өзіңіз талдап, p-мәннің n-ге тәуелділігін және 3 нақты тапсырманы тексеріңіз.
+        </p>
+      </div>
+
+      <!-- Interactive Myth vs Truth Flip Cards -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--accent-gold);" data-i18n="mythHead">
+            ⚡ Басып ашыңыз: ЖИ туралы 3 миф vs Біздің зерттеу шындығы
+          </span>
+          <span class="text-[11px]" style="color: var(--ink-muted);" data-i18n="mythHint">Әр карточканы шертіңіз</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="myth-cards-grid"></div>
+      </div>
+
+      <!-- SURVEY STUDIO: Google Forms CSV → кесте + диаграммалар -->
+      <section id="survey-studio" class="solid-card rounded-3xl p-5 sm:p-6 space-y-5" aria-labelledby="sv-title">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h2 id="sv-title" class="serif-title text-xl sm:text-2xl font-bold">Сауалнама талдау студиясы</h2>
+            <p id="sv-sub" class="text-xs mt-1 max-w-2xl" style="color: var(--ink-muted);"></p>
+          </div>
+          <div class="flex flex-wrap gap-2 no-print">
+            <button type="button" id="sv-btn-builtin" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold"></button>
+            <button type="button" id="sv-btn-csv" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold"></button>
+            <button type="button" id="sv-btn-png" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold"></button>
+            <button type="button" id="sv-btn-sum" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold"></button>
+          </div>
+        </div>
+
+        <div id="sv-drop" class="drop-zone rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 cursor-pointer no-print" role="button" tabindex="0" aria-label="CSV">
+          <div class="min-w-0">
+            <div id="sv-drop-main" class="text-sm font-bold"></div>
+            <div id="sv-drop-hint" class="text-[11px] mt-0.5" style="color: var(--ink-muted);"></div>
+          </div>
+          <div class="text-[11px] sm:text-right min-w-0" style="color: var(--ink-muted);">
+            <div id="sv-file-badge" class="truncate"></div>
+            <div>SHA-256: <span id="sv-sha" class="mono-num"></span></div>
+          </div>
+          <input id="sv-file" type="file" accept=".csv,.txt,text/csv" class="hidden" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 no-print">
+          <button type="button" id="sv-scope-all" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold active"></button>
+          <button type="button" id="sv-scope-snap" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold hidden"></button>
+          <label id="sv-nostraight-wrap" class="flex items-center gap-2 text-xs cursor-pointer ml-1" style="color: var(--ink-muted);">
+            <input id="sv-nostraight" type="checkbox" /><span id="sv-nostraight-label"></span>
+          </label>
+        </div>
+
+        <div id="sv-kpis" class="grid grid-cols-2 lg:grid-cols-6 gap-3"></div>
+
+        <div id="sv-tabs" role="tablist" class="flex flex-wrap gap-1.5 no-print">
+          <button type="button" role="tab" data-svtab="overview" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold active"></button>
+          <button type="button" role="tab" data-svtab="likert" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold"></button>
+          <button type="button" role="tab" data-svtab="know" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold"></button>
+          <button type="button" role="tab" data-svtab="rel" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold"></button>
+          <button type="button" role="tab" data-svtab="table" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold"></button>
+          <button type="button" role="tab" data-svtab="quality" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold"></button>
+        </div>
+        <div id="sv-panel" role="tabpanel" aria-live="polite"></div>
+      </section>
+
+      <!-- Interpretation Simulator -->
+        <div class="solid-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-bold text-base" data-i18n="simTitle">p-мән + Эффект + 95% СА тренажері</h2>
+              <div class="flex gap-1.5" id="interp-cases">
+                <button data-case="t5" class="sub-pill active px-2.5 py-1 rounded-lg text-xs font-bold">T5 (g=0,41)</button>
+                <button data-case="s8" class="sub-pill px-2.5 py-1 rounded-lg text-xs font-bold">S8 (d=0,48)</button>
+                <button data-case="t7" class="sub-pill px-2.5 py-1 rounded-lg text-xs font-bold">T7 (V=0,71)</button>
+              </div>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-4">
+            <div class="rounded-xl p-4 border space-y-2.5" style="background: var(--bg-surface); border-color: var(--border);">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-sm" id="interp-title">T5 кейсі: Шағын іріктемеде p &gt; 0,05 «әсер жоқ» дегенді білдірмейді</span>
+                <span class="mono-num text-xs font-bold px-2 py-0.5 rounded-md shrink-0" style="background: var(--accent-ok-bg); color: var(--accent-ok);" id="interp-n-badge">n = 12 + 12</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="rounded-lg p-2.5 border" style="background: var(--bg-card); border-color: var(--border);">
+                  <div class="text-[10px]" style="color: var(--ink-muted);" data-i18n="simP">p-мән</div>
+                  <div class="mono-num text-base font-extrabold" id="interp-p">0,309</div>
+                </div>
+                <div class="rounded-lg p-2.5 border" style="background: var(--bg-card); border-color: var(--border);">
+                  <div class="text-[10px]" style="color: var(--ink-muted);" data-i18n="simEff">Эффект өлшемі</div>
+                  <div class="mono-num text-base font-extrabold" style="color: var(--accent-ok);" id="interp-eff">g = 0,41</div>
+                </div>
+                <div class="rounded-lg p-2.5 border" style="background: var(--bg-card); border-color: var(--border);">
+                  <div class="text-[10px]" style="color: var(--ink-muted);" data-i18n="simCI">95% СА</div>
+                  <div class="mono-num text-xs font-bold mt-1" id="interp-ci">[−0,126; 0,376]</div>
+                </div>
+              </div>
+              <p class="text-xs leading-relaxed" style="color: var(--ink-muted);" id="interp-explain">
+                g = 0,41 орташаға жуық әсерді көрсетеді, бірақ n=12+12 шағын болғандықтан 95% СА нөлді қамтиды.
+              </p>
+            </div>
+
+            <div class="rounded-xl p-4 border space-y-3" style="background: var(--bg-surface); border-color: var(--border);">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span data-i18n="simN">Іріктеме көлемі (n, әр топта; d = 0,45 тұрақты):</span>
+                <span class="mono-num font-extrabold text-sm" style="color: var(--accent-ok);" id="n-slider-val">n = 12 + 12</span>
+              </div>
+              <input id="n-slider" type="range" min="10" max="160" step="2" value="12" class="w-full" />
+              <div class="space-y-1.5">
+                <div class="relative h-8 rounded-lg overflow-hidden border" style="background: var(--bg-card); border-color: var(--border);">
+                  <div class="absolute top-0 bottom-0 w-0.5" style="left: 35%; background: var(--accent-err); opacity: 0.8;"></div>
+                  <div id="ci-bar" class="absolute top-2.5 h-3 rounded-full transition-all duration-150"></div>
+                  <div id="ci-dot" class="absolute top-2 w-4 h-4 rounded-full border-2 border-white transition-all duration-150" style="background: var(--navy-solid);"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] mono-num">
+                  <span style="color: var(--ink-muted);" data-i18n="simZero">0 сызығы</span>
+                  <span id="sim-p-out" class="font-bold">p = 0,282</span>
+                </div>
+              </div>
+            </div>
+            </div>
+          </div>
+        </div>
+
+      <!-- Interactive Commission Challenge (Modeled on V1–V3 Student Survey) -->
+      <div class="solid-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-base" data-i18n="m4QuizTitle">🎯 Комиссияға арналған 30 секундтық сынақ (V1–V3 кейстері)</h2>
+            <p class="text-xs" style="color: var(--ink-muted);" data-i18n="m4QuizSub">Сауалнамадағы 3 нақты тапсырма. Өзіңіз шешіп көріңіз, сосын студенттердің жауабымен салыстырыңыз:</p>
+          </div>
+          <div class="mono-num text-xs font-extrabold px-3 py-1.5 rounded-xl border" style="background: var(--bg-surface); border-color: var(--border);" id="quiz-score-badge">
+            Нәтиже: 0 / 3
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="quiz-grid"></div>
+      </div>
+    </section>
+
+    <!-- MODULE 5: «ЖӨТТ» PIPELINE + OFFICIAL SHA-256 PASSPORT & DECLARATION GENERATOR -->
+    <section id="mod-5" class="module-section space-y-6">
+      <div class="no-print">
+        <div class="text-[11px] font-bold uppercase tracking-widest mb-1.5" style="color: var(--accent-ok);">
+          ҰСЫНЫЛАТЫН ШЕШІМ · БӨЛІМ 3.5 ЖӘНЕ ҚОСЫМША Б
+        </div>
+        <h1 class="serif-title text-2xl sm:text-4xl font-bold">
+          «ЖӨТТ» 4 қадамды алгоритмі және Декларация генераторы
+        </h1>
+        <p class="text-sm mt-1.5 max-w-3xl" style="color: var(--ink-muted);">
+          Студенттің ғылыми жұмысына дайын ресми «Деректер паспорты мен ЖИ декларациясын» нақты SHA-256 хэшімен лезде құрастырып, көшіруге, жүктеуге немесе басып шығаруға болады.
+        </p>
+      </div>
+
+      <!-- 4-Step Pipeline -->
+      <div id="zhott-stepper-card" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="solid-card rounded-2xl p-4 space-y-2.5 border-t-4" style="border-top-color: var(--navy);">
+          <div class="flex items-center justify-between">
+            <span class="mono-num text-xs font-extrabold px-2 py-0.5 rounded-md text-white" style="background: var(--navy-solid);">1 · Ж</span>
+            <span class="text-xs font-bold">Жинау</span>
+          </div>
+          <p class="text-xs" style="color: var(--ink-muted);">Дереккөз, өлшеу шкаласы, n көлемі және бастапқы файл SHA-256 хэші тіркеледі.</p>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-1">
+            <input type="checkbox" class="zhott-chk rounded" checked /> Паспорт толтырылды
+          </label>
+        </div>
+        <div class="solid-card rounded-2xl p-4 space-y-2.5 border-t-4" style="border-top-color: var(--accent-gold);">
+          <div class="flex items-center justify-between">
+            <span class="mono-num text-xs font-extrabold px-2 py-0.5 rounded-md text-slate-900" style="background: var(--accent-gold);">2 · Ө</span>
+            <span class="text-xs font-bold">Өңдеу</span>
+          </div>
+          <p class="text-xs" style="color: var(--ink-muted);">−999 кодтары, лақтырулар мен қайталанған жолдар сүзіліп, тазалау журналы жазылады.</p>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-1">
+            <input type="checkbox" class="zhott-chk rounded" checked /> Ақаулар сүзілді
+          </label>
+        </div>
+        <div class="solid-card rounded-2xl p-4 space-y-2.5 border-t-4" style="border-top-color: var(--accent-err);">
+          <div class="flex items-center justify-between">
+            <span class="mono-num text-xs font-extrabold px-2 py-0.5 rounded-md text-white" style="background: #DC2626;">3 · Т</span>
+            <span class="text-xs font-bold">Тексеру (L1–L3)</span>
+          </div>
+          <p class="text-xs" style="color: var(--ink-muted);">L1 экспресс → L2 балама есеп (δ ≤ 1%) → L3 әдіс пен жорамал тексеріледі.</p>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-1">
+            <input type="checkbox" class="zhott-chk rounded" checked /> L2 δ ≤ 1% өтті
+          </label>
+        </div>
+        <div class="solid-card rounded-2xl p-4 space-y-2.5 border-t-4" style="border-top-color: var(--accent-ok);">
+          <div class="flex items-center justify-between">
+            <span class="mono-num text-xs font-extrabold px-2 py-0.5 rounded-md text-slate-900" style="background: var(--accent-ok);">4 · Т</span>
+            <span class="text-xs font-bold">Түсіндіру</span>
+          </div>
+          <p class="text-xs" style="color: var(--ink-muted);">p-мән міндетті түрде эффект өлшемімен, 95% СА-мен және декларациямен беріледі.</p>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-1">
+            <input type="checkbox" class="zhott-chk rounded" checked /> Эффект + 95% СА бар
+          </label>
+        </div>
+      </div>
+
+      <!-- Generator Form + Official Document Preview -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 solid-card rounded-2xl p-5 space-y-3.5 no-print">
+          <h2 class="font-bold text-base">Құжат параметрлері</h2>
+          <div>
+            <label for="gen-author" class="block text-xs font-bold mb-1" style="color: var(--ink-muted);">Зерттеуші / Студент аты-жөні</label>
+            <input id="gen-author" type="text" value="Кенған Мирас (6B01501 – Математика)"
+                   class="w-full rounded-xl px-3 py-2 text-xs border"
+                   style="background: var(--bg-surface); border-color: var(--border); color: var(--ink);" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="gen-dataset" class="block text-xs font-bold mb-1" style="color: var(--ink-muted);">Деректер жиыны</label>
+              <input id="gen-dataset" type="text" value="Iris (n=150) & Wine (n=178)"
+                     class="w-full rounded-xl px-3 py-2 text-xs border"
+                     style="background: var(--bg-surface); border-color: var(--border); color: var(--ink);" />
+            </div>
+            <div>
+              <label for="gen-model" class="block text-xs font-bold mb-1" style="color: var(--ink-muted);">Қолданылған ЖИ</label>
+              <input id="gen-model" type="text" value="Claude Sonnet 5.5"
+                     class="w-full rounded-xl px-3 py-2 text-xs border"
+                     style="background: var(--bg-surface); border-color: var(--border); color: var(--ink);" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="gen-delta" class="block text-xs font-bold mb-1" style="color: var(--ink-muted);">L2 макс. ауытқу (δ)</label>
+              <input id="gen-delta" type="text" value="0,466% (δ ≤ 1%)"
+                     class="w-full rounded-xl px-3 py-2 text-xs mono-num border"
+                     style="background: var(--bg-surface); border-color: var(--border); color: var(--ink);" />
+            </div>
+            <div>
+              <label for="gen-faults" class="block text-xs font-bold mb-1" style="color: var(--ink-muted);">Тазаланған ақаулар</label>
+              <input id="gen-faults" type="text" value="3× (−999), 2 лақтыру, 1 дубликат"
+                     class="w-full rounded-xl px-3 py-2 text-xs border"
+                     style="background: var(--bg-surface); border-color: var(--border); color: var(--ink);" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-2">
+            <button id="btn-copy-doc" class="py-2.5 px-2.5 rounded-xl text-xs font-bold text-white" style="background: var(--navy-solid);">
+              📋 Көшіру
+            </button>
+            <button id="btn-download-doc" class="py-2.5 px-2.5 rounded-xl text-xs font-bold sub-pill">
+              ⬇ .TXT жүктеу
+            </button>
+            <button id="btn-print-doc" class="py-2.5 px-2.5 rounded-xl text-xs font-bold sub-pill">
+              🖨 PDF / Басу
+            </button>
+          </div>
+        </div>
+
+        <div id="doc-preview-card" class="lg:col-span-7 solid-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--border);">
+            <div class="flex items-center gap-3">
+              <div class="logo-badge w-10 h-10 rounded-lg p-1.5 flex items-center justify-center shrink-0">
+                <img src="assets/logo.png"
+                     alt="Yessenov University"
+                     class="max-w-full max-h-full object-contain" />
+              </div>
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wide">Ш. Есенов атындағы КТИУ · Іргелі ғылымдар кафедрасы</div>
+                <div class="text-[11px]" style="color: var(--ink-muted);">«ЖӨТТ» стандарты · Деректер паспорты мен ЖИ декларациясы</div>
+              </div>
+            </div>
+            <span id="doc-status-badge" class="mono-num text-[11px] font-bold px-2.5 py-1 rounded-full"
+                  style="background: var(--accent-ok-bg); color: var(--accent-ok);">
+              4/4 КЕЗЕҢ РАСТАЛДЫ
+            </span>
+          </div>
+
+          <pre id="doc-preview-text"
+               class="whitespace-pre-wrap text-xs leading-relaxed mono-num p-4 rounded-xl border"
+               style="background: var(--bg-surface); border-color: var(--border); color: var(--ink);"></pre>
+        </div>
+      </div>
+
+      <!-- Market-Ready Product Deployment Roadmap -->
+      <div class="solid-card rounded-2xl p-5 space-y-3.5 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-extrabold uppercase tracking-widest" style="color: var(--accent-ok);">ӨНІМДІ НАРЫҚҚА ШЫҒАРУ · EDTECH ЖОЛ КАРТАСЫ</div>
+            <h2 class="font-bold text-base" data-i18n="m5RoadTitle">«ЖӨТТ» платформасын университеттерге енгізу моделі</h2>
+          </div>
+          <span class="mono-num text-[11px] font-bold px-2.5 py-1 rounded-full" style="background: rgba(59,130,246,0.14); color: var(--navy);">MVP Дайын · 2026</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div class="rounded-xl p-4 border space-y-1.5" style="background: var(--bg-surface); border-color: var(--border);">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold" style="color: var(--accent-ok);">1-кезең · Студенттік MVP</span>
+              <span class="mono-num text-[10px] font-bold px-2 py-0.5 rounded-md" style="background: var(--accent-ok-bg); color: var(--accent-ok);">ҚАЗІР</span>
+            </div>
+            <p class="text-xs leading-relaxed" style="color: var(--ink-muted);">
+              Бір файлдық тегін веб-платформа: CSV жүктеу, L1/L2 автоматты аудит, SHA-256 тіркеу және дайын ЖИ декларациясы.
+            </p>
+          </div>
+          <div class="rounded-xl p-4 border space-y-1.5" style="background: var(--bg-surface); border-color: var(--border);">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold" style="color: var(--navy);">2-кезең · КТИУ Пилоты</span>
+              <span class="mono-num text-[10px] font-bold px-2 py-0.5 rounded-md" style="background: rgba(59,130,246,0.14); color: var(--navy);">2026–2027</span>
+            </div>
+            <p class="text-xs leading-relaxed" style="color: var(--ink-muted);">
+              Іргелі ғылымдар кафедрасының курстық және дипломдық жұмыстарына міндетті «ЖӨТТ» тексеру қосымшасы ретінде енгізу.
+            </p>
+          </div>
+          <div class="rounded-xl p-4 border space-y-1.5" style="background: var(--bg-surface); border-color: var(--border);">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold" style="color: var(--accent-gold);">3-кезең · LMS &amp; ЖОО желісі</span>
+              <span class="mono-num text-[10px] font-bold px-2 py-0.5 rounded-md" style="background: var(--accent-gold-bg); color: var(--accent-gold);">МАСШТАБ</span>
+            </div>
+            <p class="text-xs leading-relaxed" style="color: var(--ink-muted);">
+              Platonus/Moodle интеграциясы, оқытушыларға арналған автоматты академиялық адалдық есебі және n &gt; 1000 деректерді қолдау.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive 5-Student Team Spotlight -->
+      <div class="solid-card rounded-2xl p-5 space-y-3.5 no-print">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-sm" data-i18n="m5TeamTitle">👥 Жоба командасы — әр студенттің үлесін басып көріңіз</h2>
+            <p class="text-[11px]" style="color: var(--ink-muted);">6B01501 – Математика · Жетекші: Рамазанова Х.С. · Ақтау, 2026</p>
+          </div>
+          <span class="mono-num text-[11px] font-bold px-2.5 py-1 rounded-full" style="background: var(--accent-ok-bg); color: var(--accent-ok);">5 студент · 33 бет есеп</span>
+        </div>
+        <div class="flex flex-wrap gap-2" id="team-chips"></div>
+        <div id="team-spotlight" class="rounded-xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+             style="background: var(--bg-surface); border-color: var(--border);">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-sm" id="team-sp-name">Кенған Мирас</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md" style="background: var(--accent-ok-bg); color: var(--accent-ok);" id="team-sp-role">Жоба басшысы</span>
+            </div>
+            <p class="text-xs leading-relaxed" style="color: var(--ink-muted);" id="team-sp-desc"></p>
+          </div>
+          <div class="shrink-0 mono-num text-xs font-bold px-3 py-1.5 rounded-lg border"
+               style="background: var(--bg-card); border-color: var(--border); color: var(--accent-ok);" id="team-sp-sec">
+            Кіріспе, 3.4, 3.5, Қорытынды
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Floating Bottom Guided Defense Tour Bar -->
+  <div id="tour-bar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-3xl glass-panel rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3">
+    <button id="tour-prev" class="sub-pill px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">← Алдыңғы</button>
+    <div class="text-center min-w-0 flex-1">
+      <div class="flex items-center justify-center gap-2">
+        <span class="mono-num text-[11px] font-extrabold px-2 py-0.5 rounded-md text-white" style="background: var(--navy-solid);" id="tour-step-num">1 / 5</span>
+        <span class="text-xs font-bold truncate" id="tour-step-title">3D Обсерватория: 462 жауап және «Сенімді қате»</span>
+      </div>
+      <div class="flex items-center justify-center gap-2 mt-1">
+        <div id="tour-dots" class="flex items-center gap-1.5" aria-label="Модуль нүктелері">
+          <button type="button" class="tour-dot active" data-dot="1" title="1. 3D Обсерватория"></button>
+          <button type="button" class="tour-dot" data-dot="2" title="2. 3D Зертхана"></button>
+          <button type="button" class="tour-dot" data-dot="3" title="3. CSV & L1/L2"></button>
+          <button type="button" class="tour-dot" data-dot="4" title="4. Сауалнама & Сынақ"></button>
+          <button type="button" class="tour-dot" data-dot="5" title="5. «ЖӨТТ» Генератор"></button>
+        </div>
+        <span class="text-[11px] truncate hidden md:inline" style="color: var(--ink-muted);" id="tour-step-cue">
+          Пернетақта: ← / → немесе 1–5
+        </span>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-kbd-help" type="button" class="hidden sm:inline-flex sub-pill px-2.5 py-1.5 rounded-xl text-xs font-bold" title="Пернетақта батырмалары (?)">⌨</button>
+      <button id="tour-next" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white" style="background: var(--navy-solid);">Келесі →</button>
+    </div>
+  </div>
+
+  <!-- Keyboard Navigation Shortcuts Modal -->
+  <div id="kbd-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(4, 7, 15, 0.65); backdrop-filter: blur(6px);">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm" data-i18n="kbdTitle">⌨ Проектор және пернетақта навигациясы</h3>
+        <button id="btn-kbd-close" type="button" class="sub-pill px-2.5 py-1 rounded-lg text-xs font-bold">✕</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div class="flex items-center justify-between gap-3"><span style="color: var(--ink-muted);" data-i18n="kbdArrows">Алдыңғы / келесі модуль</span><span class="flex gap-1"><span class="kbd-key">←</span><span class="kbd-key">→</span></span></div>
+        <div class="flex items-center justify-between gap-3"><span style="color: var(--ink-muted);" data-i18n="kbdNums">Модульге тікелей өту</span><span class="flex gap-1"><span class="kbd-key">1</span>–<span class="kbd-key">5</span></span></div>
+        <div class="flex items-center justify-between gap-3"><span style="color: var(--ink-muted);" data-i18n="kbdFull">Проектор толық экраны</span><span class="kbd-key">F</span></div>
+        <div class="flex items-center justify-between gap-3"><span style="color: var(--ink-muted);" data-i18n="kbdLang">Тілді ауыстыру (ҚАЗ / РУС)</span><span class="kbd-key">L</span></div>
+        <div class="flex items-center justify-between gap-3"><span style="color: var(--ink-muted);" data-i18n="kbdTheme">Қараңғы / Күндізгі режим</span><span class="kbd-key">T</span></div>
+        <div class="flex items-center justify-between gap-3"><span style="color: var(--ink-muted);" data-i18n="kbdEsc">Терезені жабу</span><span class="kbd-key">Esc</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/survey-data.js" defer></script>
+  <script src="assets/app.js" defer></script>
+  <script src="assets/survey.js" defer></script>
+</body>
+</html>
