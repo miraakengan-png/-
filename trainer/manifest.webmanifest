@@ -1,0 +1,37 @@
+{
+ "name": "Мирас-тренер",
+ "short_name": "Мирас-тренер",
+ "description": "Жаттығу, тамақ, су мен ұйқы күнделігі",
+ "lang": "kk",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#000000",
+ "theme_color": "#ebeae8",
+ "categories": [
+  "health",
+  "fitness"
+ ],
+ "icons": [
+  {
+   "src": "img/icon/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "img/icon/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "img/icon/icon-512-m.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
