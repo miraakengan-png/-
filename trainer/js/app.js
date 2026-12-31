@@ -51,7 +51,7 @@
   var flush = async (p) => {
     if (busy[p]) return true;
     busy[p] = 1;
-    let tries = 0;
+    let tries2 = 0;
     while (p in pend) {
       const v = pend[p];
       try {
@@ -60,9 +60,9 @@
           delete pend[p];
           keep();
         }
-        tries = 0;
+        tries2 = 0;
       } catch (e) {
-        if (tries++ || e?.code !== "unavailable") {
+        if (tries2++ || e?.code !== "unavailable") {
           busy[p] = 0;
           st.failed = true;
           changed();
@@ -131,15 +131,15 @@
     Object.assign(pend, ls.get("pend") || {});
     Object.keys(pend).forEach(flush);
     addEventListener("online", () => Object.keys(pend).forEach(flush));
-    for (const col of COLS) db.collection(col).orderBy("date", "desc").limit(col === "app" ? 20 : 500).onSnapshot((s) => {
+    for (const col2 of COLS) db.collection(col2).orderBy("date", "desc").limit(col2 === "app" ? 20 : 500).onSnapshot((s) => {
       const o = {};
       s.docs.forEach((d) => o[d.id] = d.data());
       for (const p in pend) {
         const [c2, id] = p.split("/");
-        if (c2 === col) pend[p] == null ? delete o[id] : o[id] = pend[p];
+        if (c2 === col2) pend[p] == null ? delete o[id] : o[id] = pend[p];
       }
-      S[col] = o;
-      if (!s.metadata.fromCache) ready[col] = true;
+      S[col2] = o;
+      if (!s.metadata.fromCache) ready[col2] = true;
       if (ok()) {
         clearTimeout(t);
         st.late = false;
@@ -187,6 +187,7 @@
   __export(logic_exports, {
     D: () => D,
     DEF: () => DEF,
+    MUSC: () => MUSC,
     PDEF: () => PDEF,
     PER_HAND: () => PER_HAND,
     TRAIN_WATER: () => TRAIN_WATER,
@@ -197,6 +198,7 @@
     diff: () => diff,
     e1: () => e1,
     foodId: () => foodId,
+    forMuscle: () => forMuscle,
     goalOf: () => goalOf,
     hasKg: () => hasKg,
     isBW: () => isBW,
@@ -210,6 +212,7 @@
     minKg: () => minKg,
     minutes: () => minutes,
     monday: () => monday,
+    muscles: () => muscles,
     needReps: () => needReps,
     needs: () => needs,
     nextKind: () => nextKind,
@@ -230,7 +233,8 @@
     warmups: () => warmups,
     waterOf: () => waterOf,
     weekNo: () => weekNo,
-    weighNext: () => weighNext
+    weighNext: () => weighNext,
+    wide: () => wide
   });
 
   // ../../app/js/data.js
@@ -924,6 +928,38 @@
     while (c2(m = add(m, -7)) >= need) n++;
     return n;
   };
+  var MUSC = ["chest", "fdelt", "sdelt", "rdelt", "tri", "bi", "fore", "lats", "traps", "lower", "quad", "ham", "glute", "calf", "abs", "obl"];
+  var wide = (m) => m === "delt" ? ["fdelt", "sdelt", "rdelt"] : [m];
+  var at = (w2) => {
+    const t = parseInt(String(w2.id || "").slice(11), 36), d = D(w2.date).getTime();
+    return t > d && t < d + 2 * 864e5 ? t : d + 18 * 36e5;
+  };
+  var muscles = (ws, now = Date.now()) => {
+    const o = Object.fromEntries(MUSC.map((m) => [m, { left: 0, h: 0, sets: 0 }])), wk = add(iso(new Date(now)), -6);
+    for (const w2 of ws.slice(-14)) {
+      const n = {}, put2 = (m, v) => wide(m).forEach((k) => {
+        n[k] = Math.max(n[k] || 0, 0) + v;
+      }), h = Math.max(0, (now - at(w2)) / 36e5);
+      for (const e of w2.ex) {
+        EX[e.id].m.forEach((m) => put2(m, e.reps.length));
+        EX[e.id].m2.forEach((m) => put2(m, e.reps.length / 2));
+      }
+      for (const m in n) {
+        if (!o[m] || !n[m]) continue;
+        const T2 = 48 + Math.min(24, n[m] * 4), k = Math.max(0, 1 - h / T2) * Math.min(1, 0.45 + n[m] * 0.11);
+        if (k > o[m].left) {
+          o[m].left = k;
+          o[m].h = Math.max(1, Math.round(T2 - h));
+        }
+        if (w2.date >= wk) o[m].sets += n[m];
+      }
+    }
+    return o;
+  };
+  var forMuscle = (m, cfg2) => {
+    const inP = Object.keys(PLAN).flatMap((k) => slot(k, cfg2)), hit = (id) => EX[id].m.flatMap(wide).includes(m) ? 2 : EX[id].m2.flatMap(wide).includes(m) ? 1 : 0;
+    return [.../* @__PURE__ */ new Set([...inP, ...Object.keys(EX)])].filter(hit).sort((a, b) => hit(b) - hit(a) || inP.includes(b) - inP.includes(a)).slice(0, 3);
+  };
 
   // ../../app/js/ui.js
   var $ = (id) => document.getElementById(id);
@@ -962,7 +998,7 @@
     const a = Math.abs(n) % 100, b = a % 10;
     return f(n) + NB + (L.i ? ru[a > 10 && a < 20 ? 2 : b === 1 ? 0 : b > 1 && b < 5 ? 1 : 2] : kk);
   };
-  var P = {
+  var ICON = {
     home: '<path d="M4 11.2 12 4.6l8 6.6V19a1.2 1.2 0 0 1-1.2 1.2h-4.1v-5.4H9.3v5.4H5.2A1.2 1.2 0 0 1 4 19z"/>',
     gym: '<path d="M2.8 10v4M6.4 6.6v10.8M17.6 6.6v10.8M21.2 10v4M6.4 12h11.2"/>',
     food: '<path d="M3.6 11.4h16.8a8.4 8.4 0 0 1-5 7.6v1.2H8.6V19a8.4 8.4 0 0 1-5-7.6z"/><path d="M9 8c0-1.7 1.5-1.7 1.5-3.4M13.6 8c0-1.7 1.5-1.7 1.5-3.4"/>',
@@ -1002,6 +1038,8 @@
     add: '<rect x="4" y="4" width="16" height="16" rx="4.400"/><path d="M12 8.400v7.200M8.400 12h7.200"/>',
     slow: '<path d="M4.600 17a8.400 8.400 0 1 1 14.800 0"/><path d="m12 13.600-3.600-3"/>',
     lang: '<circle cx="12" cy="12" r="8.400"/><path d="M3.800 12h16.400M12 3.600c5 5 5 11.800 0 16.800M12 3.600c-5 5-5 11.800 0 16.800"/>',
+    view: '<path d="M4 12c0-2.400 3.600-4.400 8-4.400s8 2 8 4.400-3.600 4.400-8 4.400"/><path d="m14.600 13.600-2.800 2.800 2.800 2.800"/>',
+    body: '<circle cx="12" cy="4.800" r="2.300"/><path d="M5.200 9.400h13.600M9.400 9.400v5.200L8.200 21M14.600 9.400v5.200l1.200 6.400M9.400 14.600h5.200"/>',
     star: '<path d="m12 3.8 2.500 5.200 5.700.800-4.100 4 1 5.700L12 16.800l-5.100 2.700 1-5.700-4.100-4 5.700-.800z"/>',
     glass: '<path d="M6.400 4.400h11.200l-1.300 15.200H7.700z"/><path d="M7 10.200h10"/>',
     bowl: '<path d="M4 9.400h16c0 4.800-3.200 8.400-8 8.400S4 14.200 4 9.400z"/><path d="M9 20h6"/>',
@@ -1009,28 +1047,60 @@
     leaf: '<path d="M5 19C4 10 9 4.600 19.400 4.600 19.400 15 14 20 5 19z"/><path d="M5 19c3-5 6-7.600 9.600-9.600"/>',
     srch: '<circle cx="10.800" cy="10.800" r="6.400"/><path d="m15.600 15.600 4.600 4.600"/>'
   };
-  var ic = (n, s = 24, w2 = 2.1) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+  var ic = (n, s = 24, w2 = 2.1) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
   var logo = (s) => `<img src="img/icon/mark.png" width="${s}" height="${s}" alt="" style="border-radius:${Math.round(s * 0.28)}px">`;
   var sw = (a, on, label, v = "") => `<button class="sw" data-a="${a}" data-v="${v}" aria-pressed="${!!on}" aria-label="${label}"><i></i></button>`;
   var seg = (a, list, cur2, cls = "", label = "") => `<div class="seg ${cls}" role="group" aria-label="${label}">${list.map(([v, n, al]) => `<button data-a="${a}" data-v="${v}" class="${String(v) === String(cur2) ? "on" : ""}" aria-pressed="${String(v) === String(cur2)}"${al ? ` aria-label="${al}"` : ""}>${n}</button>`).join("")}</div>`;
   var bar = (v, m, cls = "") => `<div class="sl ${cls}" style="--p:${m ? Math.min(100, Math.max(0, v / m * 100)).toFixed(1) : 0}%"><i></i></div>`;
-  var same = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName && (a.nodeType !== 1 || a.dataset?.k === b.dataset?.k && (a.nodeName !== "CANVAS" || a.dataset.film === b.dataset.film) && (a.nodeName !== "IFRAME" || a.src === b.src));
+  var same = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName && (a.nodeType !== 1 || a.dataset?.k === b.dataset?.k && (a.nodeName !== "CANVAS" || a.dataset.film === b.dataset.film && a.dataset.p3 === b.dataset.p3 && (!/^(medal|goal)$/.test(a.dataset.p3) || a.dataset.v === b.dataset.v)) && (a.nodeName !== "IFRAME" || a.src === b.src));
+  var calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  var nv = (s) => {
+    const t = s.trim();
+    return /^[−-]?[\d\u00a0]+(,\d+)?$/.test(t) ? +t.replace(/\u00a0/g, "").replace(",", ".").replace("−", "-") : null;
+  };
+  var roll = (n, to) => {
+    const a = nv(n._to ?? n.data), z = nv(to);
+    if (calm || a == null || z == null || a === z || !n.parentNode?.closest(".big")) {
+      n._to = void 0;
+      n.data = to;
+      return;
+    }
+    const d = (to.split(",")[1] || "").length, t0 = performance.now(), from = nv(n.data) ?? a, T2 = Math.min(900, 420 + Math.abs(z - a) * 4);
+    n._to = to;
+    const s = (t) => {
+      if (n._to !== to) return;
+      const q = Math.min(1, (t - t0) / T2);
+      if (q >= 1) {
+        n._to = void 0;
+        n.data = to;
+        return;
+      }
+      n.data = f(from + (z - from) * (1 - (1 - q) ** 4), d);
+      requestAnimationFrame(s);
+    };
+    requestAnimationFrame(s);
+  };
   var morph = (a, b) => {
     if (!same(a, b)) {
       a.replaceWith(b);
       return;
     }
     if (a.nodeType !== 1) {
-      if (a.data !== b.data) a.data = b.data;
+      if ((a._to ?? a.data) !== b.data) roll(a, b.data);
       return;
     }
-    if (a.nodeName === "CANVAS" || a.nodeName === "IFRAME") return;
+    if (a.nodeName === "CANVAS") {
+      for (const { name, value } of [...b.attributes]) if (name.startsWith("data-") && a.getAttribute(name) !== value) a.setAttribute(name, value);
+      return;
+    }
+    if (a.nodeName === "IFRAME") return;
     for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
     for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
     if (/INPUT|TEXTAREA|SELECT/.test(a.nodeName)) {
       if (a !== document.activeElement && !("keep" in a.dataset) && a.value !== b.value) a.value = b.value;
       if (a.nodeName !== "SELECT") return;
     }
+    if ("gl" in a.dataset) return;
     const x = [...a.childNodes], y = [...b.childNodes];
     y.forEach((n, i) => x[i] ? morph(x[i], n) : a.append(n));
     x.slice(y.length).forEach((n) => n.remove());
@@ -1124,7 +1194,7 @@
     } catch (e) {
     }
   };
-  var countUp = (root) => root.querySelectorAll("[data-n]").forEach((e) => {
+  var countUp = (root) => root.querySelectorAll("b[data-n]").forEach((e) => {
     const to = +e.dataset.n, d = +(e.dataset.d || 0), t0 = performance.now();
     if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
     const s = (t) => {
@@ -1142,14 +1212,14 @@
     c2.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40";
     document.body.append(c2);
     x.scale(r, r);
-    const P2 = Array.from({ length: 90 }, (_, i) => {
+    const P = Array.from({ length: 90 }, (_, i) => {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.9, v = 5 + Math.random() * 8;
       return { x: W / 2 + (Math.random() - 0.5) * 80, y: H * 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: 5 + Math.random() * 5, h: 9 + Math.random() * 8, a: Math.random() * 6, s: (Math.random() - 0.5) * 0.3, c: C[i % 4] };
     });
     let n = 0;
     const step2 = () => {
       x.clearRect(0, 0, W, H);
-      for (const p of P2) {
+      for (const p of P) {
         p.vy += 0.22;
         p.vx *= 0.985;
         p.x += p.vx;
@@ -1171,7 +1241,7 @@
 
   // ../../app/js/state.js
   var PWA = !inClaude();
-  var A = { tab: "home", draft: ls.get("draft"), result: null, rest: null, hold: null, vid: PWA && (ls.get("vid") ?? true), rate: null, calM: 0, kind: null, cat: "f", meal: null, fday: null, q: "", pick: null, ask: "", sheet: null, ob: null, run: false, lastMl: 0, oi: null, sh: null, code: "", undo: null, install: false, off: "" };
+  var A = { tab: "home", draft: ls.get("draft"), result: null, rest: null, hold: null, vid: PWA && (ls.get("vid") ?? false), rate: null, calM: 0, kind: null, cat: "f", meal: null, fday: null, q: "", pick: null, ask: "", sheet: null, ob: null, run: false, lastMl: 0, oi: null, sh: null, code: "", undo: null, mapm: "r", mus: null, install: false, off: "" };
   var sd = () => ls.set("draft", A.draft);
   var vidOn = (id) => PWA && A.vid && !!EX[id].yt && navigator.onLine !== false;
   var cc = null;
@@ -1288,7 +1358,7 @@
     return `<svg class="bt" viewBox="0 0 92 150" width="92" height="150" role="img" aria-label="${Math.round(q * 100)}%"><defs><clipPath id="btc"><path d="M31 25h30v7c0 9 17 13 17 30v66c0 11-7 17-17 17H31c-10 0-17-6-17-17V62c0-17 17-21 17-30z"/></clipPath></defs><rect x="32" y="5" width="28" height="15" rx="5" fill="var(--ink)"/><g clip-path="url(#btc)"><rect width="92" height="150" fill="#eeedeb"/><g style="transform:translateY(${y.toFixed(1)}px);transition:transform .9s var(--e)"><path class="wv b" d="${WAVE(6)}" fill="#bcd2de"/><path class="wv" d="${WAVE(4)}" fill="#7fa8c0"/></g></g><path d="M26 66v50" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".75"/><path d="M78 74h-8M78 94h-8M78 114h-8" stroke="#0d0d0d" stroke-opacity=".28" stroke-width="2" stroke-linecap="round"/></svg>`;
   };
   var cupIc = (i) => ['<path d="M5 9h26c0 9-4.500 15-13 15S5 18 5 9z" fill="#fff"/><path d="M6 13h24c-1 7-5.200 11-12 11S7 20 6 13z" fill="#7fa8c0"/><path d="M13 24.500h10v3H13z" fill="#0d0d0d"/>', '<path d="M9 5h18l-2 22.500H11z" fill="#fff"/><path d="M9.700 12h16.600L25 27.500H11z" fill="#7fa8c0"/>', '<path d="M15 2.500h6v4h-6z" fill="#0d0d0d"/><path d="M15 7.500h6c0 3.500 4 4.500 4 9V26c0 1.800-1 2.800-2.800 2.800h-8.400C12 28.800 11 27.800 11 26v-9.500c0-4.500 4-5.500 4-9z" fill="#fff"/><path d="M11 15.500h14V26c0 1.800-1 2.800-2.800 2.800h-8.400C12 28.800 11 27.800 11 26z" fill="#7fa8c0"/>'][i].replace(/^/, '<svg width="36" height="30" viewBox="0 0 36 30" aria-hidden="true">') + "</svg>";
-  var lineChart = (series, { goal: goal2, unit: unit2 = "" } = {}) => {
+  var lineChart = (series, { goal: goal2, unit: unit2 = "", k = "" } = {}) => {
     const all = series.flatMap((s) => s.p);
     if (!all.length) return "";
     const W = 320, H = 186, L2 = 34, R = 14, t = 26, b = 26, vs = all.map((p) => p[1]).concat(goal2 ?? []);
@@ -1306,15 +1376,21 @@
     if (goal2 != null) g2 += `<line x1="${L2}" x2="${W - R}" y1="${Y(goal2)}" y2="${Y(goal2)}" stroke="var(--hot)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>`;
     const ln = series.filter((s) => s.p.length).map((s) => {
       const pts = s.p.map((p) => [X(p[0]), Y(p[1])]), e = pts.at(-1), v = s.p.at(-1)[1], end2 = e[0] > W - 60;
-      return `${s.p.length > 1 ? `<polyline points="${pts.map((p) => p.map((n) => n.toFixed(1)).join()).join(" ")}" fill="none" stroke="${s.dash ? "var(--hot)" : "var(--ink)"}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="1 7"' : ""}/>` : ""}<circle cx="${e[0]}" cy="${e[1]}" r="5.500" fill="${s.dash ? "var(--hot)" : "var(--ink)"}" stroke="#fff" stroke-width="2.500"/><text x="${e[0]}" y="${e[1] - 12}" text-anchor="${end2 ? "end" : "middle"}" style="font-weight:800;font-size:15px;fill:var(--ink)">${f(v, 1)}${unit2 ? " " + unit2 : ""}</text>`;
+      return `${s.p.length > 1 && !s.dash ? `<path class="ar" d="M${pts.map((p) => p.map((n) => n.toFixed(1)).join()).join("L")}V${H - b}H${pts[0][0].toFixed(1)}z" fill="url(#lg)"/>` : ""}${s.p.length > 1 ? `<polyline class="${s.dash ? "da" : "dl"}" ${s.dash ? "" : 'pathLength="1"'} points="${pts.map((p) => p.map((n) => n.toFixed(1)).join()).join(" ")}" fill="none" stroke="${s.dash ? "var(--hot)" : "var(--ink)"}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="1 7"' : ""}/>` : ""}<circle cx="${e[0]}" cy="${e[1]}" r="5.500" fill="${s.dash ? "var(--hot)" : "var(--ink)"}" stroke="#fff" stroke-width="2.500"/><text class="lb" x="${e[0]}" y="${e[1] - 12}" text-anchor="${end2 ? "end" : "middle"}" style="font-weight:800;font-size:15px;fill:var(--ink)">${f(v, 1)}${unit2 ? " " + unit2 : ""}</text>`;
     }).join("");
-    return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${f(all[0][1], 1)} → ${f(all.at(-1)[1], 1)} ${unit2}">${g2}${ln}<text x="${L2}" y="${H - 4}">${nice(a)}</text>${sp > 1 ? `<text x="${W - R}" y="${H - 4}" text-anchor="end">${nice(z)}</text>` : ""}</svg>`;
+    return `<svg class="ch" data-k="${k}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${f(all[0][1], 1)} → ${f(all.at(-1)[1], 1)} ${unit2}"><defs><linearGradient id="lg" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#0d0d0d" stop-opacity=".16"/><stop offset="1" stop-color="#0d0d0d" stop-opacity="0"/></linearGradient></defs>${g2}${ln}<text x="${L2}" y="${H - 4}">${nice(a)}</text>${sp > 1 ? `<text x="${W - R}" y="${H - 4}" text-anchor="end">${nice(z)}</text>` : ""}</svg>`;
   };
+  var C3 = { k: ["#141312", "#4a4744", "#000"], h: ["#de452b", "#f58a74", "#a52c18"], g: ["#d9d6d2", "#eceae7", "#b9b5b0"], l: ["url(#ht)", "#efedea", "#c4c0bb"] };
+  var col = (x, y, w2, h, c2, n) => {
+    const [a, b, d] = C3[c2], z = 7, k = 4.5;
+    return `<g class="co" style="--n:${n}"><path d="M${x + w2} ${y}l${z} ${-k}v${h}l${-z} ${k}z" fill="${d}"/><path d="M${x} ${y}l${z} ${-k}h${w2}l${-z} ${k}z" fill="${b}"/><rect x="${x}" y="${y}" width="${w2}" height="${h}" fill="${a}"/></g>`;
+  };
+  var HT = '<defs><pattern id="ht" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#efedea"/><rect width="3.500" height="7" fill="#c9c5c0"/></pattern></defs>';
   var colChart = (rows) => {
-    const W = 320, H = 150, n = rows.length, w2 = W / n, m = Math.max(...rows.map((r) => r[1]), 0.1);
+    const W = 320, H = 152, n = rows.length, w2 = W / n, m = Math.max(...rows.map((r) => r[1]), 0.1);
     return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${rows.map((r) => nice(r[0]) + ": " + f(r[1], 1)).join(", ")}">${rows.map(([d, v], i) => {
-      const h = v ? Math.max(6, v / m * 96) : 4, x = i * w2 + 5, y = 122 - h;
-      return `<rect x="${x}" y="${y}" width="${w2 - 10}" height="${h}" rx="${Math.min(9, h / 2)}" fill="${v ? i === n - 1 ? "var(--hot)" : "var(--ink)" : "var(--line)"}"/>${v ? `<text x="${x + w2 / 2 - 5}" y="${y - 7}" text-anchor="middle" style="font-weight:700;fill:var(--ink)">${f(v, 1)}</text>` : ""}<text x="${x + w2 / 2 - 5}" y="143" text-anchor="middle">${String(D(d).getDate()).padStart(2, "0")}.${String(D(d).getMonth() + 1).padStart(2, "0")}</text>`;
+      const h = v ? Math.max(6, v / m * 92) : 3, x = i * w2 + 5, y = 124 - h;
+      return `${col(x, y, w2 - 17, h, v ? i === n - 1 ? "h" : "k" : "g", i)}${v ? `<text class="cl" style="--n:${i};font-weight:700;fill:var(--ink)" x="${x + (w2 - 10) / 2}" y="${y - 10}" text-anchor="middle">${f(v, 1)}</text>` : ""}<text x="${x + (w2 - 12) / 2}" y="145" text-anchor="middle">${String(D(d).getDate()).padStart(2, "0")}.${String(D(d).getMonth() + 1).padStart(2, "0")}</text>`;
     }).join("")}</svg>`;
   };
   var PS = { 25: [42, 11, "#de452b"], 20: [42, 10, "#de452b"], 15: [37, 9, "#f4f2ef"], 10: [32, 8, "#f4f2ef"], 5: [25, 7, "#a9a5a1"], 2.5: [19, 6, "#a9a5a1"], 1.25: [14, 5, "#77736f"] };
@@ -1330,24 +1406,285 @@
   };
   var planBars = (pr, hk) => {
     const v = pr.map((p) => hk ? p.kg : p.reps), lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1, top2 = (i) => i && v[i] > Math.max(...v.slice(0, i));
-    return `<div class="pb">${pr.map((p, i) => `<div><b>${f(v[i])}</b><i class="${p.light ? "l" : !i ? "y" : top2(i) ? "u" : ""}" style="height:${(16 + (v[i] - lo) / r * 48).toFixed(0)}px"></i><small>${p.n}×${p.reps}</small></div>`).join("")}</div>`;
+    const W = 328, n = pr.length, w2 = W / n;
+    return `<svg class="ch" viewBox="0 0 ${W} 132" role="img" aria-label="${v.map((q) => f(q)).join(", ")}">${HT}${pr.map((p, i) => {
+      const h = 18 + (v[i] - lo) / r * 52, x = i * w2 + 3, y = 104 - h;
+      return `${col(x, y, w2 - 13, h, p.light ? "l" : !i ? "k" : top2(i) ? "h" : "g", i)}<text class="cl" style="--n:${i};font-weight:800;font-size:14px;letter-spacing:-.03em;fill:var(--ink)" x="${x + (w2 - 6) / 2}" y="${y - 10}" text-anchor="middle">${f(v[i])}</text><text x="${x + (w2 - 12) / 2}" y="125" text-anchor="middle" style="letter-spacing:-.04em">${p.n}×${p.reps}</text>`;
+    }).join("")}</svg>`;
   };
+
+  // ../../app/js/film.js
+  var FRAMES = { n: 20, cols: 5, w: 720, h: 540 };
+  var ALT = 16;
+  var main = /* @__PURE__ */ new Set(["bench", "incline", "press", "lateral", "tri", "pull", "row", "cable", "face", "curl", "squat", "rdl", "legpress", "legcurl", "calf", "plank"]);
+  var frames = (id) => main.has(id) ? FRAMES.n : ALT;
+  var sheets = {};
+  var sheet = (id) => sheets[id] || (sheets[id] = (() => {
+    const o = { ok: false, img: new Image() };
+    o.img.decoding = "async";
+    o.img.onload = () => {
+      (o.img.decode?.() || Promise.resolve()).catch(() => {
+      }).then(() => {
+        o.ok = true;
+        draw(true);
+      });
+    };
+    o.img.onerror = () => {
+      delete sheets[id];
+    };
+    const old = Object.keys(sheets);
+    if (old.length > 3) delete sheets[old[0]];
+    o.img.src = `img/ex/${id}.webp`;
+    return o;
+  })());
+  var preload = (id) => {
+    if (EX[id]) sheet(id);
+  };
+  var film = { on: ls.get("film") ?? !matchMedia("(prefers-reduced-motion:reduce)").matches, slow: false, t: 0, drag: null };
+  var UP = 1250;
+  var DOWN = 2150;
+  var HOLD = 380;
+  var REST = 520;
+  var LOOP = UP + DOWN + HOLD + REST;
+  var ease = (q) => {
+    q = Math.max(0, Math.min(1, q));
+    return q * q * (3 - 2 * q);
+  };
+  var phase = (id, ms) => {
+    const E = EX[id], x = ms % LOOP, a = E.low ? DOWN : UP, b = E.low ? UP : DOWN;
+    if (E.hold) return [0.5 - 0.5 * Math.cos(ms / 1500), 0];
+    if (x < a) return [ease(x / a), 0];
+    if (x < a + HOLD) return [1, 1];
+    if (x < a + HOLD + b) return [1 - ease((x - a - HOLD) / b), 1];
+    return [0, 0];
+  };
+  var paint = (c2, id, q) => {
+    const s = sheet(id);
+    if (!s.ok) return;
+    const n = frames(id), { w: w2, h } = FRAMES, cols = n === ALT ? 4 : FRAMES.cols, x = c2.getContext("2d"), f2 = q * (n - 1), i = Math.floor(f2), k = f2 - i;
+    const put2 = (j, a) => {
+      x.globalAlpha = a;
+      x.drawImage(s.img, j % cols * w2, Math.floor(j / cols) * h, w2, h, 0, 0, w2, h);
+    };
+    x.globalCompositeOperation = "copy";
+    put2(i, 1);
+    x.globalCompositeOperation = "source-over";
+    if (k > 0.02 && i + 1 < n) put2(i + 1, k);
+    x.globalAlpha = 1;
+    c2.dataset.ok = 1;
+  };
+  var last = 0;
+  function draw(force) {
+    const vis = [...document.querySelectorAll("canvas[data-film]")].filter((c2) => {
+      const b = c2.getBoundingClientRect();
+      return b.width && b.bottom > 0 && b.top < innerHeight;
+    });
+    if (!vis.length) return;
+    for (const c2 of vis) {
+      const id = c2.dataset.film, [q, k] = phase(id, film.t), v = film.drag ?? q, key2 = v.toFixed(3);
+      if (force || c2.dataset.q !== key2) {
+        c2.dataset.q = key2;
+        paint(c2, id, v);
+      }
+      film.cue?.(c2, id, k);
+    }
+  }
+  var loop = (ts) => {
+    requestAnimationFrame(loop);
+    const d = ts - last;
+    if (d < 24) return;
+    last = ts;
+    if (document.hidden) return;
+    if (film.on && film.drag == null) film.t += Math.min(d, 100) * (film.slow ? 0.4 : 1);
+    draw();
+  };
+  requestAnimationFrame(loop);
+  var toggle = () => {
+    film.on = !film.on;
+    ls.set("film", film.on);
+  };
+  var grab = null;
+  document.addEventListener("pointerdown", (e) => {
+    const c2 = e.target.closest?.("canvas[data-film]");
+    if (c2) grab = { c: c2, x: e.clientX, q: +c2.dataset.q || 0, id: e.pointerId, moved: false };
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!grab || e.pointerId !== grab.id) return;
+    const dx = e.clientX - grab.x;
+    if (Math.abs(dx) > 6) grab.moved = true;
+    if (grab.moved) film.drag = Math.max(0, Math.min(1, grab.q + dx / (grab.c.clientWidth * 0.6)));
+  });
+  var end = (e) => {
+    if (!grab || e.pointerId !== grab.id) return;
+    const g2 = grab;
+    grab = null;
+    if (!g2.moved) {
+      if (e.type === "pointerup") film.tap?.(g2.c);
+      return;
+    }
+    film.drag = null;
+  };
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+
+  // ../../app/js/live.js
+  var can = () => {
+    try {
+      if (window.NO3D || !("DecompressionStream" in window) || !window.WebGL2RenderingContext) return false;
+      const g2 = document.createElement("canvas").getContext("webgl2");
+      if (!g2) return false;
+      g2.getExtension("WEBGL_lose_context")?.loseContext();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+  var able = can();
+  var live = { able, ok: able && ls.get("g3") !== false, S: null, tint: () => null, pick: () => {
+  }, tap: () => {
+  }, fail: () => {
+  }, spun: false };
+  var job = null;
+  var box = null;
+  var key = "";
+  var busy2 = 0;
+  var load2 = () => job ??= (async () => {
+    if (!window.Stage) await new Promise((ok2, no) => {
+      const s = document.createElement("script");
+      s.src = "js/stage.js?v=66dcf75569";
+      s.onload = ok2;
+      s.onerror = () => no(Error("stage"));
+      document.head.append(s);
+    });
+    const S2 = window.Stage;
+    await Promise.race([Promise.all(["МИРАС КРЕАТИН", "25 20"].map((t) => document.fonts.load('800 40px "Inter Tight"', t))), new Promise((r) => setTimeout(r, 1500))]).catch(() => {
+    });
+    S2.hooks({ phase: (id, ms) => phase(id, ms), cue: (id, k) => {
+      if (box?.dataset.m === "lift") film.cue?.(box, id, k);
+    }, pick: (n) => n === null ? live.tap(box) : live.pick(n), yaw: () => {
+      live.spun = true;
+      document.querySelectorAll(".hint").forEach((e) => e.classList.add("bye"));
+    } });
+    S2.state.calm = calm;
+    S2.props.icons((n) => ICON[n]);
+    live.S = S2;
+    return S2;
+  })();
+  var tries = 0;
+  var fail = (e) => {
+    if (!live.ok) return;
+    if (live.S && /m3\/|fetch|load/i.test(e?.message || "") && !/WebGL/i.test(e.message)) {
+      key = "";
+      if (tries++ < 6) setTimeout(() => sync(), 3e3 + tries * 2e3);
+      return;
+    }
+    live.ok = false;
+    console.warn("3D", e?.message || e);
+    live.fail();
+  };
+  var seen = (e) => {
+    const b = e.getBoundingClientRect();
+    return Math.max(0, Math.min(b.bottom, innerHeight) - Math.max(b.top, 0)) * b.width;
+  };
+  var sync = () => {
+    if (!live.ok) return;
+    if (!document.querySelector("[data-gl],[data-p3]")) return;
+    load2().then((S2) => {
+      const sh = document.getElementById("sheet");
+      S2.props.sync({ calm, root: (el) => !sh.open || sh.contains(el) });
+      return place(S2, sh);
+    }).catch(fail);
+  };
+  var LOW = /* @__PURE__ */ new Set(["squat", "rdl", "legpress", "legcurl", "calf", "goblet", "dbrdl", "lunge", "legext"]);
+  var OPT = {
+    lift: () => ({ mode: "lift" }),
+    hero: () => ({ mode: "hero" }),
+    rest: (h) => LOW.has(h) ? { mode: "rest", auto: 0.22, zoom: 1.06 } : { mode: "rest", auto: 0.22, zoom: 1.62, oy: 0.245 },
+    map: () => ({ mode: "map", zoom: 1.02 }),
+    win: (h) => h === "low" ? { mode: "win", zoom: 1 } : { mode: "win", cam: [0, 15, 40, 0, 14.1, 0, 51], fitw: 0.172 },
+    ob: () => ({ mode: "rest", auto: 0.3, zoom: 1.72, oy: 0.165, heat: 0 })
+  };
+  var place = async (S2, sh) => {
+    const all = [...document.querySelectorAll("[data-gl]")].filter((e) => sh.open ? sh.contains(e) : !sh.contains(e)), el = all.sort((a, b) => seen(b) - seen(a))[0];
+    if (!el) {
+      if (box && !box.isConnected) {
+        S2.hide();
+        box = null;
+        key = "";
+      }
+      return;
+    }
+    const { gl, m, kg, h, t } = el.dataset, k = [gl, m, h].join(), nu = el !== box || k !== key || !el.contains(S2.canvas());
+    S2.state.play = calm ? false : m === "lift" ? film.on : true;
+    S2.state.slow = film.slow;
+    if (!nu) {
+      if (kg) S2.weight(+kg);
+      if (t && el._t !== t) {
+        el._t = t;
+        S2.tint(live.tint(m));
+      }
+      return;
+    }
+    const id = ++busy2;
+    box = el;
+    key = k;
+    el._t = t;
+    const ok2 = await S2.show(el, gl, { kg: kg ? +kg : null, stale: () => id !== busy2, heatOf: m === "rest" ? h : void 0, tint: t ? live.tint(m) || {} : null, recolor: true, st: OPT[m](h) });
+    if (ok2) {
+      S2.state.touched = false;
+      vw = -1;
+      tries = 0;
+    }
+  };
+  var power = (on) => {
+    ls.set("g3", on);
+    live.ok = on && able;
+    if (!on && live.S) {
+      live.S.hide();
+      box = null;
+      key = "";
+    }
+  };
+  var heat = (v) => {
+    if (live.S && box?.dataset.m === "rest" && box.dataset.gl === "idle") live.S.state.heat = v;
+  };
+  var VW = [["Алдынан", "Спереди", 0], ["Қырынан", "Сбоку", 1.45], ["Артынан", "Сзади", Math.PI]];
+  var vw = -1;
+  var view = () => {
+    const S2 = live.S;
+    if (!S2) return "";
+    vw = (vw + 1) % 3;
+    S2.turn(S2.az() + VW[vw][2]);
+    return VW[vw][L.i];
+  };
+  var face = (a) => live.S?.turn(a);
+  var ahead = (id) => {
+    if (live.S) live.S.preload(id);
+  };
+  var poke = (el) => live.S?.props.hit(el);
+  addEventListener("online", () => {
+    tries = 0;
+    key = "";
+    sync();
+  });
 
   // ../../app/js/views.js
   var { today: today2, add: add2, diff: diff2, D: D2, iso: iso2, monday: monday2 } = logic_exports;
   var TABS = [["home", "home", () => T("Бүгін", "Сегодня")], ["gym", "gym", () => T("Зал", "Зал")], ["food", "food", () => T("Тамақ", "Еда")], ["grow", "grow", () => T("Өсу", "Рост")]];
   var fimg = (o, s = 84) => o.img ? `<img src="img/food/${o.img}.webp" width="${s}" height="${s}" alt="" loading="lazy">` : `<span class="ph" style="width:${Math.round(s * 0.8)}px;height:${Math.round(s * 0.8)}px">${esc(cap(o.n).charAt(0))}</span>`;
   var top = (h, p, right = "") => `<div class="top"><div><h1>${h}</h1>${p ? `<p>${p}</p>` : ""}</div><div class="r" style="gap:8px">${right}</div></div>`;
+  var p3 = (k, v, cls, alt, o = "") => live.ok ? `<span class="p3 ${cls}"><canvas data-p3="${k}" data-v="${v}" ${o} aria-hidden="true"></canvas>${alt}</span>` : `<span class="p3 ${cls}">${alt}</span>`;
   var ib = (a, icon, label, v = "") => `<button class="ib" data-a="${a}" data-v="${v}" aria-label="${label}">${icon}</button>`;
   var hero = (big) => {
     const c2 = cfg(), t = today2(), ws = works(), last2 = ws.at(-1), d = A.draft, up = plan(), nx = Object.keys(up)[0], done = !d && last2?.date === t ? last2 : null;
     const k = big ? A.kind || (d ? d.kind : logic_exports.nextKind(ws)) : d ? d.kind : done ? done.kind : logic_exports.nextKind(ws), next = k === logic_exports.nextKind(ws), run2 = d && d.kind === k, ids = run2 ? d.ex.map((e) => e.id) : logic_exports.slot(k, c2), gs = ids.map(goal), n = gs[0].n;
     const fin = done && done.kind === k, ups = gs.filter((g2) => g2.why === "kg").length;
+    const m3 = run2 ? d.ex[Math.min(d.i || 0, d.ex.length - 1)].id : ids[0];
     const tag = run2 ? T("Жүріп жатыр", "Идёт сейчас") : fin ? T("Бүгін орындалды", "Сегодня сделано") : !next ? T("Бағдарламадағы күн", "День программы") : nx === t ? T("Бүгін жаттығу күні", "Сегодня тренировка") : T("Келесі: ", "Следующая: ") + rel(nx);
     const meta = run2 ? [d.ex.filter((e) => e.d.every(Boolean) || e.pain).length + " / " + d.ex.length + " " + T("жаттығу", "упражнений")] : fin ? [done.min && done.min + " " + T("мин", "мин"), f(logic_exports.tons(done) / 1e3, 1) + " " + T("т көтердің", "т поднял")] : [pl(ids.length, "жаттығу", ["упражнение", "упражнения", "упражнений"]), "≈ " + logic_exports.minutes(ids, n) + " " + T("мин", "мин"), gs[0].light ? T("жеңіл апта", "лёгкая неделя") : ups ? T(`${ups} жаттығуда салмақ өсті`, `вес вырос в ${ups}`) : n === 2 && T("2 айналымнан", "по 2 подхода")];
     const note2 = !d && !fin && last2 && diff2(last2.date, t) === 1 && logic_exports.minGap(c2) > 1 ? T("Кеше жаттықтың, бүгін демалған дұрыс.", "Вчера была тренировка, сегодня лучше отдохнуть.") : "";
     const btn = d ? T("Жалғастыру", "Продолжить") + (run2 ? "" : ": " + tt(DAY[d.kind].s)) : fin ? T("Нәтижесі", "Итоги") : nx === t && next ? T("Бастау", "Начать") : T("Қазір бастау", "Начать сейчас");
-    return `<div class="c k hero"><img class="pic" src="img/cover/${DAY[k].img}.webp" alt=""><i class="fade"></i><div><span class="tag ${run2 || fin || nx === t && next ? "hot" : ""}">${tag}</span><h1>${dayName(k)}</h1></div><p class="meta">${note2 || meta.filter(Boolean).join(" · ")}</p><div><button class="go" data-a="${fin ? "workopen" : "start"}" data-v="${fin ? done.id : k}">${btn}</button></div></div>`;
+    return `<div class="c k hero">${live.ok ? `<img class="po" src="img/ex/${m3}-p.webp" alt=""><div class="g3" data-gl="${m3}" data-m="hero" data-kg="${logic_exports.hasKg(m3) ? run2 ? d.ex.find((e) => e.id === m3).kg : goal(m3).kg : ""}" role="img" aria-label="3D: ${tt(EX[m3].n)}"></div>` : `<img class="pic" src="img/cover/${DAY[k].img}.webp" alt="">`}<i class="fade"></i><div><span class="tag ${run2 || fin || nx === t && next ? "hot" : ""}">${tag}</span><h1>${dayName(k)}</h1></div><p class="meta">${note2 || meta.filter(Boolean).join(" · ")}</p><div><button class="go" data-a="${fin ? "workopen" : "start"}" data-v="${fin ? done.id : k}">${btn}</button></div></div>`;
   };
   var cell = (d, up, wd3, t) => `${wd3.has(d) ? "y" : up[d] ? "p" : ""} ${d === t ? "t" : ""}`;
   var week = () => {
@@ -1356,11 +1693,11 @@
   };
   var goalsCard = () => {
     const t = today2(), g2 = goals(t), n = doneN(t), need = g2.filter((x) => x.v < x.m);
-    return `<div class="c"><div class="r sb"><h2>${T("Бүгінгі мақсат", "Цели на сегодня")}</h2><b class="big" style="font-size:26px">${n} / ${g2.length}</b></div><div class="gl" style="grid-template-columns:repeat(${g2.length},minmax(0,1fr))">${g2.map((x) => `<button data-a="goto" data-v="${x.k}" class="${x.v >= x.m ? "d" : ""}" aria-label="${x.n}: ${Math.round(Math.min(1, x.v / x.m) * 100)}%"><i style="--p:${Math.min(100, x.v / x.m * 100).toFixed(1)}%">${ic(x.v >= x.m ? "ok" : x.i, 26)}</i>${x.n}</button>`).join("")}</div><p class="mu sm">${need.length ? T("Қалғаны: ", "Осталось: ") + need.map((x) => x.n.toLowerCase() + " " + x.left(x.m - x.v).replace(" ", " ")).join(", ") : T("Бүгінгі мақсаттың бәрі орындалды.", "Все цели на сегодня выполнены.")}</p></div>`;
+    return `<div class="c"><div class="r sb"><h2>${T("Бүгінгі мақсат", "Цели на сегодня")}</h2><b class="big" style="font-size:26px">${n} / ${g2.length}</b></div><div class="gl" style="grid-template-columns:repeat(${g2.length},minmax(0,1fr))">${g2.map((x) => `<button data-a="goto" data-v="${x.k}" class="${x.v >= x.m ? "d" : ""}" aria-label="${x.n}: ${Math.round(Math.min(1, x.v / x.m) * 100)}%"><i style="--p:${Math.min(100, x.v / x.m * 100).toFixed(1)}%">${p3("goal", x.i, "gi", ic(x.v >= x.m ? "ok" : x.i, 26), `data-on="${x.v >= x.m ? 1 : 0}" data-n="${Math.round(x.v)}"`)}${x.v >= x.m ? `<em>${ic("ok", 13, 3.4)}</em>` : ""}</i>${x.n}</button>`).join("")}</div><p class="mu sm">${need.length ? T("Қалғаны: ", "Осталось: ") + need.map((x) => x.n.toLowerCase() + " " + x.left(x.m - x.v).replace(" ", " ")).join(", ") : T("Бүгінгі мақсаттың бәрі орындалды.", "Все цели на сегодня выполнены.")}</p></div>`;
   };
   var waterCard = (d) => {
     const ml2 = logic_exports.waterOf(day(d)), m = waterGoal(d), left = m - ml2;
-    return `<div class="c water">${bottle(ml2 / m)}<div><div class="r sb up"><div><h3>${T("Су", "Вода")}</h3><p class="big" style="margin-top:7px">${liters(ml2)}<small> / ${liters(m)} ${lunit()}</small></p></div><button class="ib" style="background:var(--soft)" data-a="wateropen" data-v="${d}" aria-label="${T("Су баптауы", "Настройка воды")}">${ic("gear", 20)}</button></div><p class="mu sm" style="margin:8px 0 11px">${left > 0 ? T("Қалғаны ", "Осталось ") + liters(left) + " " + lunit() : T("Бүгінгі су толық ішілді", "Норма воды выполнена")}${isTrain(d) && m > cfg().waterMl ? T(", жаттығу күні көбірек", ", в день тренировки больше") : ""}</p><div class="cups">${CUPS.map(([q, n], i) => `<button data-a="water" data-v="${q}" data-d="${d}" aria-label="${tt(n)}, ${q} ${T("мл қосу", "мл")}">${cupIc(i)}<span><b>+${q}</b><br>${tt(n)}</span></button>`).join("")}</div>${ml2 ? `<button class="mini un" data-a="water" data-v="-${A.lastMl || 250}" data-d="${d}" aria-label="${T("Кері алу", "Убрать")}: ${A.lastMl || 250} мл">${ic("undo", 18)}−${A.lastMl || 250} мл</button>` : ""}</div></div>`;
+    return `<div class="c k water">${p3("bottle", (ml2 / m).toFixed(3), "bx", bottle(ml2 / m), "data-drag")}<div><div class="r sb up"><div><h3>${T("Су", "Вода")}</h3><p class="big" style="margin-top:7px">${liters(ml2)}<small> / ${liters(m)} ${lunit()}</small></p></div><button class="ib" data-a="wateropen" data-v="${d}" aria-label="${T("Су баптауы", "Настройка воды")}">${ic("gear", 20)}</button></div><p class="mu sm" style="margin:8px 0 11px">${left > 0 ? T("Қалғаны ", "Осталось ") + liters(left) + " " + lunit() : T("Бүгінгі су толық ішілді", "Норма воды выполнена")}${isTrain(d) && m > cfg().waterMl ? T(", жаттығу күні көбірек", ", в день тренировки больше") : ""}</p><div class="cups">${CUPS.map(([q, n], i) => `<button data-a="water" data-v="${q}" data-d="${d}" aria-label="${tt(n)}, ${q} ${T("мл қосу", "мл")}">${cupIc(i)}<span><b>+${q}</b><br>${tt(n)}</span></button>`).join("")}</div>${ml2 ? `<button class="mini un" data-a="water" data-v="-${A.lastMl || 250}" data-d="${d}" aria-label="${T("Кері алу", "Убрать")}: ${A.lastMl || 250} мл">${ic("undo", 18)}−${A.lastMl || 250} мл</button>` : ""}</div></div>`;
   };
   var foodCard = () => {
     const c2 = cfg(), t = today2(), [p, k] = logic_exports.totals(day(t)), it = day(t).items || [];
@@ -1368,22 +1705,22 @@
   };
   var weightCard = () => {
     const c2 = cfg(), l = lastKg(), t = today2(), due = logic_exports.weighNext(S.body, c2), a = c2.p.kg0, kg = kgNow(), to = c2.goal, q = to === a ? 1 : (kg - a) / (to - a);
-    return `<button class="c tile" data-a="wopen"><span class="r sb"><h3>${T("Салмақ", "Вес")}</h3>${due === t ? `<span class="tag hot">${T("өлшен", "взвесься")}</span>` : ic("scale", 22)}</span><span><b class="big">${f(kg, 1)}<small> ${T("кг", "кг")}</small></b><span class="mu sm" style="display:block;margin:5px 0 9px">${kg >= to && to >= a ? T("мақсатқа жеттің", "цель достигнута") : T("мақсат ", "цель ") + kgs(to)}</span>${bar(Math.max(0.02, q), 1, "h")}</span></button>`;
+    return `<button class="c tile" data-a="wopen"><span class="r sb"><h3>${T("Салмақ", "Вес")}</h3>${due === t ? `<span class="tag hot">${T("өлшен", "взвесься")}</span>` : ic("scale", 22)}</span>${p3("scale", kg, "sa", "")}<span><b class="big">${f(kg, 1)}<small> ${T("кг", "кг")}</small></b><span class="mu sm" style="display:block;margin:5px 0 9px">${kg >= to && to >= a ? T("мақсатқа жеттің", "цель достигнута") : T("мақсат ", "цель ") + kgs(to)}</span>${bar(Math.max(0.02, q), 1, "h")}</span></button>`;
   };
   var sleepCard = () => {
     const s = day(today2()).sleep || 0, q = Math.min(1, s / 8) * 163;
-    return `<button class="c k tile" data-a="sleepopen"><span class="r sb"><h3>${T("Ұйқы", "Сон")}</h3>${ic("moon", 22)}</span><span class="r sb"><span><b class="big">${s ? f(s, 1) : "—"}</b><span class="mu sm" style="display:block;margin-top:5px">${s ? T("сағат", "часов") : T("жазылмаған", "не записан")}</span></span><svg width="62" height="62" viewBox="0 0 62 62" aria-hidden="true"><circle cx="31" cy="31" r="26" fill="none" stroke="#2a2928" stroke-width="8"/><circle cx="31" cy="31" r="26" fill="none" stroke="var(--hot)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${q} 200" transform="rotate(-90 31 31)" ${s ? "" : 'opacity="0"'} style="transition:stroke-dasharray .6s"/></svg></span></button>`;
+    return `<button class="c k tile" data-a="sleepopen"><span class="r sb"><h3>${T("Ұйқы", "Сон")}</h3>${ic("moon", 22)}</span>${p3("moon", (s / 8).toFixed(2), "mo", `<svg width="62" height="62" viewBox="0 0 62 62" aria-hidden="true"><circle cx="31" cy="31" r="26" fill="none" stroke="#2a2928" stroke-width="8"/><circle cx="31" cy="31" r="26" fill="none" stroke="var(--hot)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${q} 200" transform="rotate(-90 31 31)" ${s ? "" : 'opacity="0"'} style="transition:stroke-dasharray .6s"/></svg>`)}<span><b class="big">${s ? f(s, 1) : "—"}</b><span class="mu sm" style="display:block;margin-top:5px">${s ? T("сағат", "часов") : T("жазылмаған", "не записан")}</span></span></button>`;
   };
   var creCard = () => {
     const c2 = cfg(), x = day(today2()), left = creLeft();
-    return `<div class="c"><div class="r sb"><h3>${T("Креатин", "Креатин")}</h3><button class="ro" style="width:44px;min-height:44px;margin:-8px -8px -8px 0;background:none" data-a="creopen" aria-label="${T("Креатин баптауы", "Настройка креатина")}">${ic("gear", 20)}</button></div><div class="r sb"><div><b class="big">${f(c2.creG)}<small> ${T("г", "г")}</small></b><p class="mu sm" style="margin-top:5px">${x.cre ? T("ішілді", "принят") : T("ішілмеді", "не принят")}${left != null ? T(`, қоры ${left}`, `, запас ${left}`) : ""}</p></div>${sw("cre", x.cre, T("Креатин ішілді", "Креатин принят"))}</div></div>`;
+    return `<div class="c cre"><div class="r sb"><h3>${T("Креатин", "Креатин")}</h3><button class="ro" style="width:44px;min-height:44px;margin:-8px -8px -8px 0;background:none" data-a="creopen" aria-label="${T("Креатин баптауы", "Настройка креатина")}">${ic("gear", 20)}</button></div>${p3("jar", x.cre ? 1 : 0, "ja", "", `data-g="${f(c2.creG)}" data-k="${f(c2.creG)}"`)}<div class="r sb"><div><b class="big">${f(c2.creG)}<small> ${T("г", "г")}</small></b><p class="mu sm" style="margin-top:5px">${x.cre ? T("ішілді", "принят") : T("ішілмеді", "не принят")}${left != null ? T(`, қоры ${left}`, `, запас ${left}`) : ""}</p></div>${sw("cre", x.cre, T("Креатин ішілді", "Креатин принят"))}</div></div>`;
   };
   var kindCard = () => {
     const ws = works(), best = ["bench", "squat", "rdl", "row"].map((id) => {
       const h = ws.flatMap((w2) => w2.ex.filter((e) => e.id === id && e.reps.length && !e.light));
       return h.length ? { id, kg: Math.max(...h.map((e) => e.kg)) } : null;
     }).filter(Boolean).sort((a, b) => b.kg - a.kg)[0], n = ws.length;
-    return `<button class="c k tile" data-a="tab" data-v="grow"><span class="r sb"><h3>${best ? T("Үздік салмақ", "Лучший вес") : T("Жаттығу", "Тренировки")}</h3>${ic("cup", 22)}</span><span><b class="big">${best ? f(best.kg) : n}<small> ${best ? T("кг", "кг") : ""}</small></b><span class="mu sm" style="display:block;margin-top:5px">${best ? tt(EX[best.id].n) : T("барлығы жасалды", "всего сделано")}</span></span></button>`;
+    return `<button class="c k tile" data-a="tab" data-v="grow"><span class="r sb"><h3>${best ? T("Үздік салмақ", "Лучший вес") : T("Жаттығу", "Тренировки")}</h3>${ic("cup", 22)}</span>${p3("cup", 1, "cu", "")}<span><b class="big">${best ? f(best.kg) : n}<small> ${best ? T("кг", "кг") : ""}</small></b><span class="mu sm" style="display:block;margin-top:5px">${best ? tt(SN[best.id]) : T("барлығы жасалды", "всего сделано")}</span></span></button>`;
   };
   var adviceCard = () => {
     const c2 = cfg(), a = logic_exports.advice(S.body, c2), kg = lastKg();
@@ -1409,7 +1746,7 @@
   };
   var exRow = (id, extra = "") => {
     const g2 = goal(id), b = badge(g2);
-    return `<li><button class="ex" data-a="exopen" data-v="${id}"><img src="img/ex/${id}-t.webp" width="88" height="66" alt="" loading="lazy"><span class="f1"><b>${tt(EX[id].n)}</b><span class="mu sm" style="margin-top:4px">${target(g2)}</span></span>${b ? `<span class="tag ${g2.why === "kg" || g2.why === "reps" || g2.why === "sec" ? "hot" : ""}">${b}</span>` : ic("r", 20)}</button>${extra}</li>`;
+    return `<li><button class="ex" data-a="exopen" data-v="${id}"><img src="img/ex/${id}-${calm ? "t" : "a"}.webp" width="88" height="66" alt="" loading="lazy"><span class="f1"><b>${tt(EX[id].n)}</b><span class="mu sm" style="margin-top:4px">${target(g2)}</span></span>${b ? `<span class="tag ${g2.why === "kg" || g2.why === "reps" || g2.why === "sec" ? "hot" : ""}">${b}</span>` : ic("r", 20)}</button>${extra}</li>`;
   };
   var calCard = () => {
     const t = today2(), now = D2(t), first = new Date(now.getFullYear(), now.getMonth() + A.calM, 1), y = first.getFullYear(), m = first.getMonth(), pre = (first.getDay() + 6) % 7, len = new Date(y, m + 1, 0).getDate(), w2 = new Set(works().map((x) => x.date)), up = plan(), nx = Object.keys(up)[0];
@@ -1458,14 +1795,43 @@
     const cats = [...freq.length ? [["f", T("Жиі", "Частые")]] : [], ...Object.entries(FCAT).map(([z, n]) => [z, tt(n)])];
     return [
       ["top", top(T("Тамақ", "Еда"), d === t ? T("Бүгін", "Сегодня") : cap(rel(d)), ib("fday", ic("l", 22), T("Алдыңғы күн", "Предыдущий день"), -1) + (d === t ? "" : ib("fday", ic("r", 22), T("Келесі күн", "Следующий день"), 1)))],
-      ["sum", `<div class="c k"><div class="st"><div><b class="big" style="font-size:42px">${f(p)}</b><p class="mu">${T("г ақуыз", "г белка")}</p></div><div><b class="big" style="font-size:42px">${f(k)}</b><p class="mu">${T("ккал", "ккал")}</p></div></div><div style="display:grid;gap:8px">${bar(p, c2.protein, "h")}${bar(k, c2.kcal)}</div><p class="sm mu">${p >= c2.protein && k >= c2.kcal ? T("Бүгінгі мақсат орындалды.", "Цель на день выполнена.") : T("Қалғаны: ", "Осталось: ") + [p < c2.protein && f(c2.protein - p) + " " + T("г ақуыз", "г белка"), k < c2.kcal && f(c2.kcal - k) + " " + T("ккал", "ккал")].filter(Boolean).join(", ")}</p></div>`],
+      ["sum", `<div class="c k">${live.ok ? `<span class="p3 ta"><canvas id="tbl" data-p3="table" data-drag data-v="${[...new Set(it.map((i) => foodOf(i).img).filter(Boolean))].slice(-13).join()}" aria-hidden="true"></canvas>${it.length ? "" : `<em>${T("Қосқан тағамың осы үстелге қойылады", "Добавленная еда появится на этом столе")}</em>`}</span>` : ""}<div class="st"><div><b class="big" style="font-size:42px">${f(p)}</b><p class="mu">${T("г ақуыз", "г белка")}</p></div><div><b class="big" style="font-size:42px">${f(k)}</b><p class="mu">${T("ккал", "ккал")}</p></div></div><div style="display:grid;gap:8px">${bar(p, c2.protein, "h")}${bar(k, c2.kcal)}</div><p class="sm mu">${p >= c2.protein && k >= c2.kcal ? T("Бүгінгі мақсат орындалды.", "Цель на день выполнена.") : T("Қалғаны: ", "Осталось: ") + [p < c2.protein && f(c2.protein - p) + " " + T("г ақуыз", "г белка"), k < c2.kcal && f(c2.kcal - k) + " " + T("ккал", "ккал")].filter(Boolean).join(", ")}</p></div>`],
       ["meal", `<div class="c">${seg("meal", Object.entries(MEAL).map(([z, v]) => [z, tt(v.s), tt(v.n)]), m, "", T("Ас", "Приём пищи"))}${mine.length ? `<ul class="li">${mine.map(([i, n]) => {
         const o = foodOf(i);
         return `<li class="it">${fimg(o, 58)}<button class="ex" style="padding:0!important" data-a="itemopen" data-v="${n}"><span><b>${esc(o.n)}</b><span class="mu sm" style="margin-top:2px">${o.F ? amount(o.F, i.q || 1) + " · " : ""}${f(i.p)} ${T("г", "г")} · ${f(i.k)} ${T("ккал", "ккал")}</span></span></button><div class="qty"><button data-a="q" data-v="${n}" data-s="-1" aria-label="${T("Азайту: ", "Меньше: ")}${esc(o.n)}">${ic("minus", 18)}</button><button data-a="q" data-v="${n}" data-s="1" aria-label="${T("Көбейту: ", "Больше: ")}${esc(o.n)}">${ic("plus", 18)}</button></div></li>`;
       }).join("")}</ul>` : `<div class="combo"><div class="r sb up"><div><h3>${T("Дайын мәзір", "Готовое меню")}</h3><p class="mu sm" style="margin-top:3px">${f(cp[0])} ${T("г ақуыз", "г белка")} · ${f(cp[1])} ${T("ккал", "ккал")}</p></div><button class="go" data-a="combo" data-v="${m}">${T("Қосу", "Добавить")}</button></div><div class="cb">${combo.map(([id, n]) => `<span>${fimg({ img: id, n: "" }, 62)}<small>${tt(FOOD[id].n)}</small></span>`).join("")}</div></div>${pv.length ? `<button class="wide" data-a="again">${T("Кешегіні қайталау", "Повторить вчерашнее")} (${pv.length})</button>` : ""}`}<button class="ex vg" data-a="veg" data-v="${m}" aria-pressed="${!!vg}"><span class="vi ${vg ? "y" : ""}">${ic(vg ? "ok" : "leaf", 20)}</span><span class="f1">${T("Көкөніс не жеміс жедім", "Были овощи или фрукты")}</span></button></div>`],
-      ["pick", `<div class="c"><div class="r sb"><h2>${T("Тағам қосу", "Добавить еду")}</h2></div><div class="sr">${ic("srch", 20)}<input id="fq" data-keep type="search" enterkeyhint="search" autocomplete="off" placeholder="${T("Іздеу", "Поиск")}" aria-label="${T("Тағам іздеу", "Поиск еды")}" value="${esc(A.q)}"></div>${q ? "" : `<div class="chips">${cats.map(([z, n]) => `<button data-a="cat" data-v="${z}" class="${z === cat ? "on" : ""}" aria-pressed="${z === cat}">${n}</button>`).join("")}</div>`}<div class="fd">${list.map(([id, o, sub, key]) => fdCard(o, sub, "eat", id, qOf(key))).join("")}${cat === "m" || q && !list.length ? `<button data-a="ownopen"><span class="ph" style="width:67px;height:67px;margin:8px 0">${ic("plus", 28)}</span><span>${T("Өз тағамым", "Своя еда")}</span><small></small></button>` : ""}</div><p class="mu xs">${T("Сандар дайын тағамға шамамен есептелген. Қазақ тағамдарында ет пен майдың мөлшеріне қарай өзгереді.", "Значения примерные, для готовой еды. В казахских блюдах зависят от количества мяса и жира.")}</p></div>`],
+      ["pick", `<div class="c"><div class="r sb"><h2>${T("Тағам қосу", "Добавить еду")}</h2></div><div class="sr">${ic("srch", 20)}<input id="fq" data-keep type="search" enterkeyhint="search" autocomplete="off" placeholder="${T("Іздеу", "Поиск")}" aria-label="${T("Тағам іздеу", "Поиск еды")}" value="${esc(A.q)}"></div>${q ? "" : `<div class="chips">${cats.map(([z, n]) => `<button data-a="cat" data-v="${z}" class="${z === cat ? "on" : ""}" aria-pressed="${z === cat}">${n}</button>`).join("")}</div>`}<div class="fd">${list.map(([id, o, sub, key2]) => fdCard(o, sub, "eat", id, qOf(key2))).join("")}${cat === "m" || q && !list.length ? `<button data-a="ownopen"><span class="ph" style="width:67px;height:67px;margin:8px 0">${ic("plus", 28)}</span><span>${T("Өз тағамым", "Своя еда")}</span><small></small></button>` : ""}</div><p class="mu xs">${T("Сандар дайын тағамға шамамен есептелген. Қазақ тағамдарында ет пен майдың мөлшеріне қарай өзгереді.", "Значения примерные, для готовой еды. В казахских блюдах зависят от количества мяса и жира.")}</p></div>`],
       ["water", waterCard(d)]
     ];
+  };
+  var tintOf = () => {
+    const M2 = logic_exports.muscles(works()), o = {};
+    for (const m of logic_exports.MUSC) {
+      const a = A.mapm === "w" ? Math.min(1, M2[m].sets / 8) : M2[m].left;
+      if (a > 0.02) o[m] = [0.86, 0.055 + 0.1 * (1 - a), 0.02, 0.25 + 0.75 * a];
+      if (A.mus === m) o[m] = [1, 0.34, 0.12, 1];
+    }
+    return o;
+  };
+  var tintWork = (w2) => {
+    const n = {}, o = {};
+    for (const e of w2.ex) {
+      for (const m of EX[e.id].m) logic_exports.wide(m).forEach((k) => {
+        n[k] = (n[k] || 0) + e.reps.length;
+      });
+      for (const m of EX[e.id].m2) logic_exports.wide(m).forEach((k) => {
+        n[k] = (n[k] || 0) + e.reps.length / 2;
+      });
+    }
+    const x = Math.max(...Object.values(n), 1);
+    for (const k in n) if (n[k]) o[k] = [0.86, 0.055, 0.02, 0.35 + 0.65 * n[k] / x];
+    return o;
+  };
+  var SIDE = { rdelt: 3, tri: 2.6, lats: 3.14, traps: 3.14, lower: 3.14, ham: 3.14, glute: 3.14, calf: 3.14, sdelt: 0.9, obl: 0.75, fore: 0.4 };
+  var mapCard = () => {
+    const M2 = logic_exports.muscles(works()), w2 = A.mapm === "w", any = works().length, m = A.mus, x = m && M2[m], hrs2 = (h) => T(`≈ ${h} сағаттан кейін дайын`, `будет готово через ≈ ${h} ч`), busy3 = logic_exports.MUSC.filter((k) => M2[k].left > 0.02).sort((a, b) => M2[b].h - M2[a].h), val2 = (k) => w2 ? Math.min(1, M2[k].sets / 8) : M2[k].left;
+    const info = m ? `<div class="r sb"><h3>${tt(MUS[m])}</h3><b class="sm ${!w2 && x.left > 0.02 ? "re" : ""}">${w2 ? T(`аптада ${f(x.sets, 1)} айналым`, `за неделю ${f(x.sets, 1)} подх.`) : x.left > 0.02 ? hrs2(x.h) : T("дайын", "готова к нагрузке")}</b></div><div class="mx">${logic_exports.forMuscle(m, cfg()).map((id) => `<button data-a="exopen" data-v="${id}"><img src="img/ex/${id}-t.webp" width="56" height="42" alt=""><span>${tt(SN[id])}</span></button>`).join("")}</div>` : `<p class="mu sm">${!any ? T("Денені саусақпен айналдыр, бұлшықетті бас: оған арналған жаттығулар шығады. Жаттыққан соң жүктелген жері қызарады.", "Поверни тело пальцем и нажми на мышцу: появятся упражнения для неё. После тренировки нагруженные места станут красными.") : busy3.length ? T("Қызыл бұлшықет әлі демалып жатыр. Денені саусақпен айналдырып, бұлшықетті бас.", "Красные мышцы ещё восстанавливаются. Поверни тело пальцем и нажми на мышцу.") : T("Барлық бұлшықет дайын, жаттығуға болады.", "Все мышцы готовы, можно тренироваться.")}</p>`;
+    return `<div class="c k map"><h2>${T("Бұлшықет картасы", "Карта мышц")}</h2>${seg("mapm", [["r", T("Қалпына келу", "Восстановление")], ["w", T("Апталық жүк", "Нагрузка за неделю")]], A.mapm)}${live.ok ? `<div class="mv"><div class="g3" data-gl="idle" data-m="map" data-t="${A.mapm}${m || ""}${logic_exports.MUSC.map((k) => Math.round(val2(k) * 20)).join(".")}" role="img" aria-label="${T("Бұлшықет картасы", "Карта мышц")}"></div><button class="ro vb" data-a="view" aria-label="${T("Алды-артын ауыстыру", "Спереди или сзади")}">${ic("view", 23)}</button></div>` : ""}<div class="mi">${info}</div><div class="chips">${logic_exports.MUSC.map((k) => `<button data-a="mus" data-v="${k}" class="${k === m ? "on" : ""}" aria-pressed="${k === m}"><i style="--a:${(0.12 + 0.88 * val2(k)).toFixed(2)}"></i>${tt(MUS[k])}</button>`).join("")}</div></div>`;
   };
   var BADGES = () => {
     const ws = works(), c2 = cfg(), ton2 = ws.reduce((a, w2) => a + logic_exports.tons(w2), 0), max = (id) => Math.max(0, ...ws.flatMap((w2) => w2.ex.filter((e) => e.id === id && e.reps.length).map((e) => e.kg))), kg = kgNow(), best = c2.goal > c2.p.kg0 && kg >= c2.goal;
@@ -1480,7 +1846,8 @@
       cur2 = ws.filter((w2) => w2.date >= q && w2.date <= add2(q, 6)).length >= 2 ? cur2 + 1 : 0;
       sw2 = Math.max(sw2, cur2);
     }
-    return [["gym", ws.length >= 1, T("Бірінші жаттығу", "Первая тренировка")], ["cal", ws.length >= 12, T("12 жаттығу", "12 тренировок")], ["flame", sw2 >= 4, T("4 апта қатарынан", "4 недели подряд")], ["drop", m >= 7, T("7 күн су толық", "7 дней воды")], ["grow", ton2 >= 1e4, T("10 тонна көтердің", "10 тонн поднято")], ["cup", max("bench") >= 60, T("Жатып көтеру: 60 кг", "Жим лёжа: 60 кг")], ["star", max("squat") >= kg && !!ws.length, T("Присед: өз салмағың", "Присед: свой вес")], ["scale", best, T("Салмақ мақсаты", "Цель по весу")]];
+    const n = ws.length, wr = T("жаттығу", "трен."), kk = T("кг", "кг");
+    return [["gym", n >= 1, T("Бірінші жаттығу", "Первая тренировка"), n, 1, wr], ["cal", n >= 12, T("12 жаттығу", "12 тренировок"), n, 12, wr], ["flame", sw2 >= 4, T("4 апта қатарынан", "4 недели подряд"), sw2, 4, T("апта", "нед.")], ["drop", m >= 7, T("7 күн су толық", "7 дней воды"), m, 7, T("күн", "дней")], ["grow", ton2 >= 1e4, T("10 тонна көтердің", "10 тонн поднято"), ton2 / 1e3, 10, T("тонна", "тонн")], ["cup", max("bench") >= 60, T("Жатып көтеру: 60 кг", "Жим лёжа: 60 кг"), max("bench"), 60, kk], ["star", max("squat") >= kg && !!n, T("Присед: өз салмағың", "Присед: свой вес"), max("squat"), kg, kk], ["scale", best, T("Салмақ мақсаты", "Цель по весу"), kg, c2.goal, kk]];
   };
   var grow = () => {
     const t = today2(), c2 = cfg(), ws = works(), bs = bodies().filter((b) => b.kg), kg = kgNow(), w7 = add2(t, -6), dn = [0, 1, 2, 3, 4, 5, 6].map((i) => add2(t, -i)), pr = dn.filter((d) => logic_exports.totals(day(d))[0] >= c2.protein * 0.9).length, wt = dn.filter((d) => logic_exports.waterOf(day(d)) >= waterGoal(d) * 0.9).length;
@@ -1497,14 +1864,15 @@
       ["top", top(T("Өсу", "Рост"), ws.length ? pl(ws.length, "жаттығу жасалды", ["тренировка сделана", "тренировки сделано", "тренировок сделано"]) : T("Нәтижең осында жиналады", "Здесь копится твой результат"))],
       ["adv", adviceCard()],
       ["wt", `<div class="c"><div class="r sb up"><div><h3>${T("Дене салмағы", "Вес тела")}</h3><p class="big" style="font-size:46px;margin-top:9px">${f(kg, 1)}<small> ${T("кг", "кг")}</small></p></div><div style="text-align:right"><p class="mu sm">${T("мақсат", "цель")}</p><b style="font-size:20px">${kgs(c2.goal)}</b></div></div>${bs.length > 1 ? lineChart([{ p: bs.slice(-40).map((b) => [b.date, b.kg]) }], { goal: c2.goal }) : `<p class="mu sm">${T("Екінші рет өлшенген соң график шығады.", "График появится после второго взвешивания.")}</p>`}<div class="fg"><button class="go" data-a="wopen">${T("Салмақ жазу", "Записать вес")}</button><button data-a="wopen" data-v="goal">${T("Мақсат", "Цель")}</button></div></div>`],
+      ["map", mapCard()],
       ["w7", `<div class="c k"><h2>${T("Соңғы 7 күн", "Последние 7 дней")}</h2><div class="st"><div><b class="big">${ws.filter((w2) => w2.date >= w7).length}</b><p class="mu">${T("жаттығу", "тренировок")}</p></div><div><b class="big">${f(ws.filter((w2) => w2.date >= w7).reduce((a, w2) => a + logic_exports.tons(w2), 0) / 1e3, 1)}<small> т</small></b><p class="mu">${T("көтерілген жүк", "поднято")}</p></div><div><b class="big">${pr}<small> / 7</small></b><p class="mu">${T("күн ақуыз жетті", "дней хватило белка")}</p></div><div><b class="big">${wt}<small> / 7</small></b><p class="mu">${T("күн су жетті", "дней хватило воды")}</p></div></div></div>`],
-      ["str", `<div class="c"><h2>${T("Күш", "Сила")}</h2><div class="chips">${Object.keys(DAY).flatMap((k) => logic_exports.slot(k, c2)).map((z) => `<button data-a="pick" data-v="${z}" class="${z === id ? "on" : ""}" aria-pressed="${z === id}">${tt(SN[z])}</button>`).join("")}</div>${lineChart([{ p: h.slice(-24) }, { p: [...h.slice(-1), ...fut], dash: 1 }], { unit: logic_exports.hasKg(id) ? T("кг", "кг") : unit(id) })}<p class="mu sm">${h.length ? T("Тұтас сызық: жасаған салмағың. Үзік сызық: алдағы 8 жаттығудың жоспары.", "Сплошная линия: сделано. Пунктир: план на 8 тренировок вперёд.") : T("Үзік сызық: бәрін орындасаң, салмақ алдағы 8 жаттығуда осылай өседі.", "Пунктир: так вырастет вес за 8 тренировок, если выполнять всё.")}</p></div>`],
+      ["str", `<div class="c"><h2>${T("Күш", "Сила")}</h2><div class="chips">${Object.keys(DAY).flatMap((k) => logic_exports.slot(k, c2)).map((z) => `<button data-a="pick" data-v="${z}" class="${z === id ? "on" : ""}" aria-pressed="${z === id}">${tt(SN[z])}</button>`).join("")}</div>${lineChart([{ p: h.slice(-24) }, { p: [...h.slice(-1), ...fut], dash: 1 }], { unit: logic_exports.hasKg(id) ? T("кг", "кг") : unit(id), k: id })}<p class="mu sm">${h.length ? T("Тұтас сызық: жасаған салмағың. Үзік сызық: алдағы 8 жаттығудың жоспары.", "Сплошная линия: сделано. Пунктир: план на 8 тренировок вперёд.") : T("Үзік сызық: бәрін орындасаң, салмақ алдағы 8 жаттығуда осылай өседі.", "Пунктир: так вырастет вес за 8 тренировок, если выполнять всё.")}</p></div>`],
       ["ton", ws.length ? `<div class="c"><h2>${T("Апталық жүк, тонна", "Нагрузка по неделям, тонн")}</h2>${colChart(weeks)}</div>` : ""],
       ["ms", `<div class="c"><div class="r sb"><h2>${T("Дене өлшемі", "Замеры")}</h2><button data-a="msopen">${T("Жазу", "Записать")}</button></div><div class="st" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[["arm", T("Қол", "Рука")], ["chest", T("Кеуде", "Грудь")], ["waist", T("Бел", "Талия")]].map(([k, n]) => {
         const v = ms(k);
         return `<div><b class="big" style="font-size:28px">${v ? f(v[0], 1) : "—"}</b><p class="mu">${n}${v ? ", см" : ""}</p>${v && v[1] ? `<p class="re">${sg(Math.round(v[1] * 10) / 10)}</p>` : ""}</div>`;
       }).join("")}</div></div>`],
-      ["bd", `<div class="c"><div class="r sb"><h2>${T("Жетістік", "Достижения")}</h2><b>${bd.filter((b) => b[1]).length} / ${bd.length}</b></div><div class="bd">${bd.map(([i, y, n]) => `<div class="${y ? "y" : ""}"><i>${ic(i, 28)}</i>${n}</div>`).join("")}</div></div>`]
+      ["bd", `<div class="c"><div class="r sb"><h2>${T("Жетістік", "Достижения")}</h2><b>${bd.filter((b) => b[1]).length} / ${bd.length}</b></div><div class="bd">${bd.map(([i, y, n], q) => `<button data-a="badgeopen" data-v="${q}" class="${y ? "y" : ""}">${p3("medal", i, "me", `<i>${ic(i, 28)}</i>`, `data-on="${y ? 1 : 0}" data-c="${"rkg"[q % 3]}"`)}${n}</button>`).join("")}</div></div>`]
     ];
   };
   var row = (icon, n, v, a, val2 = "") => `<li><button class="ex" data-a="${a}" data-v="${val2}"><span class="vi">${ic(icon, 20)}</span><span class="f1"><b style="font-weight:600">${n}</b></span><span class="mu" style="text-align:right">${v}</span>${ic("r", 18)}</button></li>`;
@@ -1514,10 +1882,10 @@
     const c2 = cfg(), W = { d: T("күн сайын", "каждый день"), 2: T("аптасына 2 рет", "2 раза в неделю"), w: T("аптасына 1 рет", "раз в неделю") };
     return [
       ["top", top(T("Баптау", "Настройки"), "", ib("tab", ic("x"), T("Жабу", "Закрыть"), "home"))],
-      ["me", `<button class="c k tile" style="min-height:0;width:100%" data-a="meopen"><span class="r"><img src="img/icon/mark.png" width="64" height="64" alt="" style="border-radius:20px"><span class="f1"><h2>${esc(c2.p.name || T("Профиль", "Профиль"))}</h2><span class="mu sm" style="display:block;margin-top:4px">${c2.p.age} ${T("жас", "лет")} · ${f(c2.p.h)} см · ${kgs(kgNow())}</span></span>${ic("r", 20)}</span></button>`],
+      ["me", `<button class="c k tile" style="min-height:0;width:100%" data-a="meopen"><span class="r">${p3("logo", 1, "lo", `<img src="img/icon/mark.png" width="64" height="64" alt="" style="border-radius:20px">`)}<span class="f1"><h2>${esc(c2.p.name || T("Профиль", "Профиль"))}</h2><span class="mu sm" style="display:block;margin-top:4px">${c2.p.age} ${T("жас", "лет")} · ${f(c2.p.h)} см · ${kgs(kgNow())}</span></span>${ic("r", 20)}</span></button>`],
       ["g", `<div class="c"><h2>${T("Күндік мақсат", "Дневные цели")}</h2><ul class="li">${row("scale", T("Салмақ мақсаты", "Цель по весу"), kgs(c2.goal), "wopen", "goal")}${row("flame", T("Калория", "Калории"), f(c2.kcal) + " " + T("ккал", "ккал"), "numopen", "kcal")}${row("egg", T("Ақуыз", "Белок"), f(c2.protein) + " " + T("г", "г"), "numopen", "protein")}${row("drop", T("Су", "Вода"), liters(c2.waterMl) + " " + lunit(), "wateropen")}${c2.creOn ? row("bolt", T("Креатин", "Креатин"), f(c2.creG) + " " + T("г", "г"), "creopen") : ""}</ul></div>`],
       ["w", `<div class="c"><h2>${T("Жаттығу күндері", "Дни тренировок")}</h2><div class="wk">${[1, 2, 3, 4, 5, 6, 0].map((q) => `<button class="day ${c2.wdays.includes(q) ? "y" : ""}" style="height:44px" data-a="wd" data-v="${q}" aria-pressed="${c2.wdays.includes(q)}" aria-label="${wd(add2("2027-01-03", q))}">${wd2(q)}</button>`).join("")}</div><p class="mu sm">${T("Екі жаттығудың арасында кемінде бір күн демал.", "Между тренировками хотя бы один день отдыха.")}</p></div>`],
-      ["o", `<div class="c"><h2>${T("Қосымша", "Приложение")}</h2><ul class="li">${srow("lang", T("Тіл", "Язык"), `<div style="width:150px">${seg("lang", [[0, "ҚАЗ"], [1, "РУС"]], L.i)}</div>`)}${srow("drop", T("Су өлшемі", "Единица воды"), `<div style="width:150px">${seg("unit", [["l", T("литр", "литр")], ["g", T("стақан", "стакан")]], c2.unit)}</div>`)}${row("scale", T("Өлшену", "Взвешивание"), W[c2.weigh] + (c2.weigh === "w" ? ", " + wd2(c2.wday).toLowerCase() : ""), "wopen", "freq")}${srow("snd", T("Демалыс дыбысы", "Звук отдыха"), sw("snd", c2.sound, T("Демалыс дыбысы", "Звук отдыха")))}${srow("bolt", T("Креатинді белгілеу", "Отмечать креатин"), sw("creon", c2.creOn, T("Креатинді белгілеу", "Отмечать креатин")))}</ul></div>`],
+      ["o", `<div class="c"><h2>${T("Қосымша", "Приложение")}</h2><ul class="li">${srow("lang", T("Тіл", "Язык"), `<div style="width:150px">${seg("lang", [[0, "ҚАЗ"], [1, "РУС"]], L.i)}</div>`)}${srow("drop", T("Су өлшемі", "Единица воды"), `<div style="width:150px">${seg("unit", [["l", T("литр", "литр")], ["g", T("стақан", "стакан")]], c2.unit)}</div>`)}${row("scale", T("Өлшену", "Взвешивание"), W[c2.weigh] + (c2.weigh === "w" ? ", " + wd2(c2.wday).toLowerCase() : ""), "wopen", "freq")}${srow("snd", T("Демалыс дыбысы", "Звук отдыха"), sw("snd", c2.sound, T("Демалыс дыбысы", "Звук отдыха")))}${live.able ? srow("cube", T("Тірі 3D", "Живой 3D"), sw("g3", live.ok, T("Тірі 3D", "Живой 3D"))) : ""}${srow("bolt", T("Креатинді белгілеу", "Отмечать креатин"), sw("creon", c2.creOn, T("Креатинді белгілеу", "Отмечать креатин")))}</ul></div>`],
       ["d", `<div class="c"><h2>${T("Деректер", "Данные")}</h2><ul class="li">${row("copy", T("Көшіру коды", "Код переноса"), "", "codeopen")}${row("down", T("Кодтан қалпына келтіру", "Восстановить из кода"), "", "impopen")}${A.install || PWA ? row("add", T("iPhone басты экранына қосу", "Добавить на экран «Домой»"), "", "installopen") : ""}${row("bin", T("Бәрін өшіру", "Удалить всё"), "", "wipeopen")}</ul><p class="mu sm">${PWA ? T("Жазбаларың тек осы телефонда сақталады. Телефон ауыстырсаң, көшіру кодын ал.", "Записи хранятся только на этом телефоне. При смене телефона сохрани код переноса.") : T("Жазбаларың Claude аккаунтыңдағы жеке қоймада сақталады, басқа ешкім көрмейді.", "Записи хранятся в личном хранилище твоего аккаунта Claude, их больше никто не видит.")}</p></div>`],
       ["a", `<button class="ex" style="padding:6px 8px!important" data-a="aboutopen"><span class="mu sm">${T("Қосымша туралы, дереккөздер", "О приложении и источники")}</span></button>`]
     ];
@@ -1526,16 +1894,18 @@
   // ../../app/js/sheets.js
   var { today: today3 } = logic_exports;
   var step = (id, val2, a, st2, unit2, label) => `<div class="num"><button class="ro l" data-a="${a}" data-v="-${st2}" aria-label="−${f(st2)}">${ic("minus")}</button><div><input id="${id}" data-keep inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${label}" value="${esc(val2)}"><p class="mu sm">${unit2}</p></div><button class="ro l" data-a="${a}" data-v="${st2}" aria-label="+${f(st2)}">${ic("plus")}</button></div>`;
+  var rul = (id, min, max, st2, big, d = 0) => `<canvas class="rul" data-rul="${id}" data-min="${min}" data-max="${max}" data-st="${st2}" data-big="${big}" data-d="${d}" aria-hidden="true"></canvas>`;
   var ytUrl = (id) => EX[id].yt ? "https://www.youtube.com/watch?v=" + EX[id].yt : "https://www.youtube.com/results?search_query=" + encodeURIComponent(EX[id].n[1] + " техника");
-  var filmBox = (id, run2) => {
-    const E = EX[id], v = vidOn(id);
-    return `<div class="fm">${v ? `<iframe src="https://www.youtube-nocookie.com/embed/${E.yt}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${E.yt}&controls=1&rel=0&enablejsapi=1" title="${tt(E.n)}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>` : `<img class="po" src="img/ex/${id}-p.webp" alt=""><canvas data-film="${id}" width="720" height="540" role="img" aria-label="${T("Көрсетілім: ", "Показ: ")}${tt(E.n)}"></canvas><span class="cue" data-cue></span>`}${v ? "" : `<div class="ov"><button data-a="film" aria-label="${T("Тоқтату немесе қосу", "Пауза или запуск")}">${ic(A.play ? "pause" : "play", 20)}</button><button data-a="slow" class="${A.slow ? "on" : ""}" aria-pressed="${!!A.slow}" aria-label="${T("Баяу көрсету", "Медленно")}">½×</button>${!PWA ? `<a href="${ytUrl(id)}" target="_blank" rel="noopener" aria-label="${T("Шын адамның видеосы, YouTube", "Видео с человеком, YouTube")}">${ic("vid", 21)}</a>` : ""}</div>`}</div>`;
+  var filmBox = (id, { kg, rest } = {}) => {
+    const E = EX[id], v = vidOn(id), g2 = live.ok, bt = (a, i, l, c2 = "") => `<button data-a="${a}" class="${c2}" aria-label="${l}">${i}</button>`;
+    if (v) return `<div class="fm"><iframe src="https://www.youtube-nocookie.com/embed/${E.yt}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${E.yt}&controls=1&rel=0&enablejsapi=1" title="${tt(E.n)}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+    return `<div class="fm ${g2 ? "d3" : ""}"><img class="po" src="img/ex/${id}-p.webp" alt="">${g2 ? `<div class="g3" data-gl="${rest ? "idle" : id}" data-m="${rest ? "rest" : "lift"}" data-h="${rest ? id : ""}" data-kg="${kg ?? ""}" role="img" aria-label="${T("3D көрсетілім: ", "3D-показ: ")}${tt(E.n)}"></div>` : `<canvas data-film="${id}" width="720" height="540" role="img" aria-label="${T("Көрсетілім: ", "Показ: ")}${tt(E.n)}"></canvas>`}<span class="cue" data-cue>${rest ? T("Дем ал, бұлшықет суып жатыр", "Отдыхай, мышцы остывают") : ""}</span>${g2 && !rest && !live.spun ? `<span class="hint">${ic("view", 22)}${T("Саусақпен айналдыр", "Поверни пальцем")}</span>` : ""}<div class="ov">${rest ? "" : bt("film", ic(A.play ? "pause" : "play", 20), T("Тоқтату немесе қосу", "Пауза или запуск")) + bt("slow", "½×", T("Баяу көрсету", "Медленно"), A.slow ? "on" : "") + (g2 ? bt("view", ic("view", 23), T("Қарау бұрышын ауыстыру", "Сменить ракурс")) : "")}${!PWA && !rest ? `<a href="${ytUrl(id)}" target="_blank" rel="noopener" aria-label="${T("Шын адамның видеосы, YouTube", "Видео с человеком, YouTube")}">${ic("vid", 21)}</a>` : ""}</div></div>`;
   };
-  var sheets = {
+  var sheets2 = {
     ex({ v: id }) {
       const E = EX[id], c2 = cfg(), g2 = goal(id), pr = logic_exports.project(id, works(), c2, 8), hk = logic_exports.hasKg(id), orig = Object.keys(c2.swap || {}).find((k) => c2.swap[k] === id), base = orig || id, alt = orig ? orig : E.alt, inPlan = Object.values(PLAN).flat().includes(base), st2 = logic_exports.stepOf(id, g2.kg, c2), rest = c2.rests?.[id] || E.rest, h = works().flatMap((w2) => w2.ex.filter((e) => e.id === id && e.reps.length).map((e) => [w2.date, e])).slice(-4).reverse();
       return { t: tt(E.n), p: [
-        ["f", filmBox(id)],
+        ["f", filmBox(id, { kg: hk ? g2.kg : null })],
         PWA && E.yt ? ["v", seg("vidset", [[0, T("3D көрсетілім", "3D-показ")], [1, T("Шын адам", "Реальный человек")]], vidOn(id) ? 1 : 0)] : ["v", `<a class="c r sb lk" href="${ytUrl(id)}" target="_blank" rel="noopener"><span class="r"><span class="vi">${ic("vid", 20)}</span><b>${T("Шын адамның видеосы", "Видео с реальным человеком")}</b></span><span class="mu sm">YouTube</span></a>`],
         ["g", `<div class="c k"><div class="r w" style="gap:6px">${E.m.map((m) => `<span class="tag hot">${tt(MUS[m])}</span>`).join("")}${E.m2.map((m) => `<span class="tag">${tt(MUS[m])}</span>`).join("")}</div><div class="r sb"><div><p class="mu sm">${T("Келесі мақсат", "Следующая цель")}</p><b class="big" style="font-size:38px;display:block;margin-top:5px">${hk ? f(g2.kg) : g2.reps}<small> ${hk ? T("кг", "кг") + (logic_exports.PER_HAND(id) ? T(", әр қолда", ", в каждой руке") : "") : unit(id)}</small></b></div><b style="font-size:20px" class="nb">${g2.n} × ${g2.reps}</b></div>${E.type === "bar" ? `<div class="r">${plateSvg(g2.kg)}<span class="mu sm">${sideT(g2.kg)}</span></div>` : ""}<p class="sm mu">${why(g2)}</p></div>`],
         ["p", `<div class="c"><h3>${T("Алдағы 8 жаттығудың жоспары", "План на 8 тренировок")}${hk ? ", " + T("кг", "кг") : ""}</h3>${planBars(pr, hk)}<p class="mu sm">${T("Бәрін орындасаң, осылай өседі. Жетпей қалсаң, жоспар өзі түзеледі.", "Так будет расти, если выполнять всё. Не получится — план подстроится сам.")}${pr.some((p) => p.light) ? " " + T("Жолақты бағана: жеңіл апта.", "Полосатый столбик: лёгкая неделя.") : ""}</p></div>`],
@@ -1546,22 +1916,22 @@
     },
     w({ v }) {
       const c2 = cfg(), h = bodies().filter((b2) => b2.kg).reverse().slice(0, 8), due = logic_exports.weighNext(S.body, c2);
-      const a = ["a", `<div class="c"><div class="r sb"><h3>${T("Бүгінгі салмақ", "Вес сегодня")}</h3>${due === today3() ? `<span class="tag hot">${T("бүгін өлшену күні", "сегодня взвешивание")}</span>` : `<span class="mu sm">${T("келесі: ", "следующее: ")}${rel(due)}</span>`}</div>${step("wk", f(kgNow(), 1), "wstep", 0.1, T("кг", "кг"), T("Салмақ, кг", "Вес, кг"))}<button class="go wide" data-a="wsave">${T("Сақтау", "Сохранить")}</button><p class="mu sm">${T("Таңертең, тамаққа дейін, бірдей жағдайда өлшен.", "Взвешивайся утром, до еды, в одинаковых условиях.")}</p></div>`];
-      const b = ["b", `<div class="c"><h3>${T("Салмақ мақсаты", "Цель по весу")}</h3>${step("wg", f(c2.goal, 1), "gstep", 0.5, T("кг", "кг"), T("Салмақ мақсаты, кг", "Цель по весу, кг"))}<button class="${v === "goal" ? "go " : ""}wide" data-a="gsave">${T("Мақсатты сақтау", "Сохранить цель")}</button><p class="mu sm">${T("Аптасына 0,25–0,5 кг қосу дұрыс қарқын.", "Хороший темп: 0,25–0,5 кг в неделю.")}</p></div>`];
+      const a = ["a", `<div class="c"><div class="r sb"><h3>${T("Бүгінгі салмақ", "Вес сегодня")}</h3>${due === today3() ? `<span class="tag hot">${T("бүгін өлшену күні", "сегодня взвешивание")}</span>` : `<span class="mu sm">${T("келесі: ", "следующее: ")}${rel(due)}</span>`}</div>${step("wk", f(kgNow(), 1), "wstep", 0.1, T("кг", "кг"), T("Салмақ, кг", "Вес, кг"))}${rul("wk", 35, 200, 0.1, 10, 1)}<button class="go wide" data-a="wsave">${T("Сақтау", "Сохранить")}</button><p class="mu sm">${T("Таңертең, тамаққа дейін, бірдей жағдайда өлшен.", "Взвешивайся утром, до еды, в одинаковых условиях.")}</p></div>`];
+      const b = ["b", `<div class="c"><h3>${T("Салмақ мақсаты", "Цель по весу")}</h3>${step("wg", f(c2.goal, 1), "gstep", 0.5, T("кг", "кг"), T("Салмақ мақсаты, кг", "Цель по весу, кг"))}${rul("wg", 40, 200, 0.5, 10, 1)}<button class="${v === "goal" ? "go " : ""}wide" data-a="gsave">${T("Мақсатты сақтау", "Сохранить цель")}</button><p class="mu sm">${T("Аптасына 0,25–0,5 кг қосу дұрыс қарқын.", "Хороший темп: 0,25–0,5 кг в неделю.")}</p></div>`];
       const q = ["c", `<div class="c"><h3>${T("Қаншалықты жиі өлшенесің?", "Как часто взвешиваться?")}</h3>${seg("wfreq", [["d", T("Күнде", "Каждый день")], ["2", T("Аптасына 2", "2 в неделю")], ["w", T("Аптасына 1", "1 в неделю")]], c2.weigh)}${c2.weigh === "w" ? seg("wday", [1, 2, 3, 4, 5, 6, 0].map((x) => [x, wd2(x)]), c2.wday, "red") : ""}</div>`];
       return { t: v === "goal" ? T("Салмақ мақсаты", "Цель по весу") : v === "freq" ? T("Өлшену", "Взвешивание") : T("Салмақ", "Вес"), p: [...v === "goal" ? [b, a, q] : v === "freq" ? [q, a, b] : [a, b, q], h.length ? ["h", `<div class="c"><h3>${T("Жазбалар", "Записи")}</h3><ul class="li">${h.map((x) => `<li class="r sb"><span class="mu">${nice(x.date)}</span><span class="r"><b>${kgs(x.kg)}</b><button class="ro" style="width:40px;min-height:40px" data-a="wdel" data-v="${x.date}" aria-label="${T("Өшіру", "Удалить")}: ${nice(x.date)}">${ic(A.ask === "w" + x.date ? "ok" : "x", 16)}</button></span></li>`).join("")}</ul></div>`] : null] };
     },
     water({ v }) {
       const c2 = cfg(), d = v || today3(), ml2 = logic_exports.waterOf(day(d)), own = S.app.settings?.waterMl != null || S.app.settings?.water != null;
       return { t: T("Су", "Вода"), p: [
-        ["a", `<div class="c"><h3>${T("Ішкенің", "Выпито")}</h3>${step("wm", ml2, "mstep", 50, "мл", T("Ішілген су, мл", "Выпито воды, мл"))}<button class="go wide" data-a="msave" data-v="${d}">${T("Сақтау", "Сохранить")}</button></div>`],
+        ["a", `<div class="c"><h3>${T("Ішкенің", "Выпито")}</h3>${step("wm", ml2, "mstep", 50, "мл", T("Ішілген су, мл", "Выпито воды, мл"))}${rul("wm", 0, 6e3, 50, 10)}<button class="go wide" data-a="msave" data-v="${d}">${T("Сақтау", "Сохранить")}</button></div>`],
         ["b", `<div class="c"><div class="r sb"><h3>${T("Күндік мақсат", "Цель на день")}</h3><b>${liters(c2.waterMl)} ${lunit()}</b></div><div class="r"><button class="f1" data-a="wgoal" data-v="-250">−250 мл</button><button class="f1" data-a="wgoal" data-v="250">+250 мл</button></div><p class="mu sm">${own ? T("Мақсатты өзің қойдың.", "Цель задана вручную.") : T("Салмағыңның әр килосына 30 мл, жаттығу күні тағы 0,5 л.", "30 мл на каждый килограмм веса, в день тренировки ещё 0,5 л.")}</p>${own ? `<button class="wide" data-a="wauto">${T("Автоматты есепке қайтару", "Считать автоматически")}</button>` : ""}</div>`],
         ["c", `<div class="c"><h3>${T("Өлшем бірлігі", "Единица")}</h3>${seg("unit", [["l", T("Литр", "Литры")], ["g", T("Стақан, 250 мл", "Стаканы, 250 мл")]], c2.unit)}</div>`]
       ] };
     },
     sleep() {
       const x = day(today3()), b = x.bed || "23:00", w2 = x.wake || "07:00";
-      return { t: T("Ұйқы", "Сон"), p: [["a", `<div class="c"><div class="fg"><label>${T("Ұйықтадым", "Лёг")}<input type="time" id="sb" data-keep value="${b}"></label><label>${T("Тұрдым", "Встал")}<input type="time" id="sw" data-keep value="${w2}"></label></div><p class="big" style="text-align:center;font-size:44px" id="sh">${f(A.sh ?? x.sleep ?? hrs(b, w2), 1)}<small> ${T("сағат", "ч")}</small></p><button class="go wide" data-a="ssave">${T("Сақтау", "Сохранить")}</button><p class="mu sm">${T("Бұлшықет ұйқыда өседі. 7,5–9 сағат ұйықта.", "Мышцы растут во сне. Спи 7,5–9 часов.")}</p></div>`]] };
+      return { t: T("Ұйқы", "Сон"), p: [["a", `<div class="c"><div class="fg"><label>${T("Ұйықтадым", "Лёг")}<input type="time" id="sb" data-keep value="${b}"></label><label>${T("Тұрдым", "Встал")}<input type="time" id="sw" data-keep value="${w2}"></label></div>${live.ok ? `<canvas class="mn" data-p3="moon" data-drag data-v="${((A.sh ?? x.sleep ?? hrs(b, w2)) / 8).toFixed(2)}" aria-hidden="true"></canvas>` : ""}<p class="big" style="text-align:center;font-size:44px" id="sh">${f(A.sh ?? x.sleep ?? hrs(b, w2), 1)}<small> ${T("сағат", "ч")}</small></p><button class="go wide" data-a="ssave">${T("Сақтау", "Сохранить")}</button><p class="mu sm">${T("Бұлшықет ұйқыда өседі. 7,5–9 сағат ұйықта.", "Мышцы растут во сне. Спи 7,5–9 часов.")}</p></div>`]] };
     },
     cre() {
       const c2 = cfg(), l = creLeft();
@@ -1621,6 +1991,12 @@
       const n = d.ex.reduce((a, e) => a + e.d.filter(Boolean).length, 0), all = d.ex.reduce((a, e) => a + e.d.length, 0);
       return { t: d.id ? T("Түзету", "Изменение") : T("Жаттығуды аяқтау", "Завершить тренировку"), p: [["a", `<div class="c"><p>${n ? T(`${all} айналымның ${n} жасалды.`, `Сделано ${n} из ${all} подходов.`) : T("Әлі бірде-бір айналым белгіленген жоқ.", "Пока не отмечен ни один подход.")}</p>${n ? `<button class="go wide" data-a="finish">${T("Сақтап, аяқтау", "Сохранить и завершить")}</button>` : ""}<button class="wide" data-a="leave">${T("Кейін жалғастырамын", "Продолжу позже")}</button><button class="wide re" data-a="cancel">${A.ask === "cancel" ? T("Иә, жазбаны жой", "Да, удалить запись") : d.id ? T("Өзгертпей шығу", "Выйти без изменений") : T("Сақтамай жою", "Удалить без сохранения")}</button></div>`]] };
     },
+    badge({ v }) {
+      const b = BADGES()[+v];
+      if (!b) return null;
+      const [i, y, n, cur2, max, un] = b;
+      return { t: n, p: [["a", `<div class="c k" style="text-align:center">${live.ok ? `<canvas class="mb" data-p3="medal" data-drag data-v="${i}" data-on="${y ? 1 : 0}" data-c="${"rkg"[v % 3]}" aria-hidden="true"></canvas>` : `<div class="mb" style="display:grid;place-items:center;color:${y ? "var(--hot)" : "#77736f"}">${ic(i, 96)}</div>`}<h2>${y ? T("Алынды", "Получено") : T("Әлі алынған жоқ", "Пока не получено")}</h2>${y ? "" : `<p class="mu">${f(Math.min(cur2, max), 1)} / ${f(max, 1)} ${un}</p>${bar(cur2, max, "h")}`}</div>`]] };
+    },
     code() {
       return { t: T("Көшіру коды", "Код переноса"), p: [["a", `<div class="c"><p>${T("Осы кодты көшіріп ал да, басқа нұсқада «Кодтан қалпына келтіру» бөліміне қой. Ішінде барлық жазбаң бар, сондықтан ешкімге берме.", "Скопируй код и вставь в другой версии в разделе «Восстановить из кода». В нём все твои записи, не отправляй его посторонним.")}</p><textarea id="cx" readonly aria-label="${T("Код", "Код")}" style="font-size:16px">${A.code || T("Дайындалып жатыр…", "Готовлю…")}</textarea><button class="go wide" data-a="codecopy">${T("Көшіру", "Скопировать")}</button></div>`]] };
     },
@@ -1633,7 +2009,7 @@
     about() {
       return { t: T("Қосымша туралы", "О приложении"), p: [
         ["a", `<div class="c"><p>${T("Кеудең қысылса, басың айналса немесе ентігу баспаса, жаттығуды бірден тоқтат. Қосымша дәрігердің орнын баспайды.", "При боли в груди, головокружении или сильной одышке сразу остановись. Приложение не заменяет врача.")}</p></div>`],
-        ["b", `<div class="c"><h3>${T("Дереккөздер", "Источники")}</h3><ul class="li sm"><li>${T("3D спортшы, жабдық пен тамақ суреттері осы қосымша үшін Blender бағдарламасында жасалған. Дене үлгісі: MakeHuman, CC0.", "3D-спортсмен, инвентарь и картинки еды сделаны для этого приложения в Blender. Модель тела: MakeHuman, CC0.")}</li><li>${T("Шын адамның видеолары: YouTube, Renaissance Periodization, Gerardi Performance, BowFlex арналары.", "Видео с людьми: YouTube, каналы Renaissance Periodization, Gerardi Performance, BowFlex.")}</li><li>${T("Калория: Миффлин — Сан-Жеор формуласы. Бір рет максимум: Эпли формуласы.", "Калории: формула Миффлина — Сан-Жеора. Максимум на раз: формула Эпли.")}</li><li>${T("Қаріп: Inter Tight, SIL OFL.", "Шрифт: Inter Tight, SIL OFL.")}</li></ul></div>`]
+        ["b", `<div class="c"><h3>${T("Дереккөздер", "Источники")}</h3><ul class="li sm"><li>${T("3D спортшы, жабдық пен тамақ суреттері осы қосымша үшін Blender бағдарламасында жасалған. Дене үлгісі: MakeHuman, CC0. Телефонда three.js салады, MIT.", "3D-спортсмен, инвентарь и картинки еды сделаны для этого приложения в Blender. Модель тела: MakeHuman, CC0. На телефоне рисует three.js, MIT.")}</li><li>${T("Бұлшықет картасындағы қалпына келу уақыты шамамен есептелген: 48–72 сағат, жасаған айналымыңа қарай.", "Время восстановления на карте мышц примерное: 48–72 часа, зависит от числа подходов.")}</li><li>${T("Шын адамның видеолары: YouTube, Renaissance Periodization, Gerardi Performance, BowFlex арналары.", "Видео с людьми: YouTube, каналы Renaissance Periodization, Gerardi Performance, BowFlex.")}</li><li>${T("Калория: Миффлин — Сан-Жеор формуласы. Бір рет максимум: Эпли формуласы.", "Калории: формула Миффлина — Сан-Жеора. Максимум на раз: формула Эпли.")}</li><li>${T("Қаріп: Inter Tight, SIL OFL.", "Шрифт: Inter Tight, SIL OFL.")}</li></ul></div>`]
       ] };
     },
     install() {
@@ -1664,7 +2040,7 @@
     const d = A.draft, i = cur(), e = d.ex[i], E = EX[e.id], j = setNo(e), hk = logic_exports.hasKg(e.id), sec = logic_exports.isSec(e.id), g2 = goal(e.id), st2 = logic_exports.stepOf(e.id, e.kg, cfg()), wu = !d.id && !e.d.some(Boolean) ? logic_exports.warmups(e.id, e.kg) : [], b = badge(g2);
     return [
       ["rt", `<div class="rt"><button class="ib" data-a="endopen" aria-label="${T("Аяқтау немесе шығу", "Завершить или выйти")}">${ic("x")}</button><div class="prog">${d.ex.map((x, n) => `<button data-a="goex" data-v="${n}" class="${n === i ? "n" : ""}" aria-label="${n + 1}. ${tt(EX[x.id].n)}" ${n === i ? 'aria-current="step"' : ""}><i style="--p:${x.pain ? 100 : x.d.filter(Boolean).length / x.d.length * 100}%"></i></button>`).join("")}</div><span id="el">${d.id ? ic("pen", 20) : mmss((Date.now() - d.t0) / 1e3)}</span></div>`],
-      ["fm", filmBox(e.id)],
+      ["fm", filmBox(e.id, { kg: hk ? e.kg : null, rest: !!A.rest && A.rate == null && !d.id })],
       ["rh", `<div class="rh"><div class="r sb up"><div class="f1"><h1 style="font-size:25px">${tt(E.n)}</h1><p class="mu" style="margin-top:5px">${T("Мақсат: ", "Цель: ")}<b style="color:#fff">${e.n} × ${e.goal}${sec ? " " + T("сек", "сек") : ""}</b>${b && !d.id ? ` <span class="tag ${g2.up > 0 ? "hot" : ""}" style="margin-left:4px">${b}</span>` : ""}</p></div>${PWA && E.yt ? `<button class="ro" style="background:${vidOn(e.id) ? "#fff;color:#000" : "#1e1d1c;color:#fff"}" data-a="vid" aria-pressed="${vidOn(e.id)}" aria-label="${T("Шын адамның видеосы", "Видео с человеком")}">${ic("vid")}</button>` : ""}<button class="ro" style="background:#1e1d1c;color:#fff" data-a="exopen" data-v="${e.id}" aria-label="${T("Техникасы мен жоспары", "Техника и план")}">${ic("info")}</button></div></div>`],
       ["pn", e.pain ? `<div class="pn"><p>${T("Ауырсынса, бұл жаттығуды жасама. Қатты ауырса немесе бірнеше күнде кетпесе, дәрігерге көрін.", "Если болит, не делай это упражнение. Если боль сильная или не проходит несколько дней, сходи к врачу.")}</p><button class="wide" style="background:#2a2826;color:#fff" data-a="pain">${T("Ауырмайды, қайтару", "Не болит, вернуть")}</button></div>` : `<div class="pn"><div class="two ${hk ? "" : "one"}">${hk ? stp("kg", f(e.kg), logic_exports.PER_HAND(e.id) ? T("кг, әр қолда", "кг в каждой руке") : T("кг", "кг"), T("Салмақ", "Вес"), st2, true) : ""}${stp("rep", e.v[j], sec ? T("секунд", "секунд") : T("рет", "повторов"), unit(e.id), sec ? 5 : 1)}</div>${E.type === "bar" ? `<div class="pl">${plateSvg(e.kg)}<span class="mu sm">${sideT(e.kg)}</span></div>` : ""}${wu.length ? `<p class="sm mu">${T("Алдымен қыздыр: ", "Сначала разминка: ")}<b style="color:#fff">${wu.map(([k, r]) => f(k) + " × " + r).join(", ")}</b></p>` : ""}<div class="sets">${e.v.map((q, n) => `<button data-a="set" data-v="${n}" class="${e.d[n] ? "on" : ""} ${n === j && !e.d[n] ? "n" : ""}" aria-pressed="${!!e.d[n]}" aria-label="${n + 1}-${T("айналым", "й подход")}: ${q} ${unit(e.id)}">${e.d[n] ? ic("ok", 17, 2.8) : ""}${q}</button>`).join("")}</div></div>`],
       ["rx", `<div class="r w" style="padding:2px 14px 0;gap:8px">${E.alt && !d.id && !e.d.some(Boolean) ? `<button class="mini" style="background:#1e1d1c;color:#fff;min-height:44px!important" data-a="alt">${T("Ауыстыру: ", "Заменить: ")}${tt(EX[E.alt].n)}</button>` : ""}${e.pain ? "" : `<button class="mini re" style="background:#1e1d1c;min-height:44px!important" data-a="pain">${T("Ауырды", "Больно")}</button>`}${!d.id && e.d.some(Boolean) && e.d.length < 6 ? `<button class="mini" style="background:#1e1d1c;color:#fff;min-height:44px!important" data-a="addset">${T("+ айналым", "+ подход")}</button>` : ""}</div>`]
@@ -1677,14 +2053,12 @@
   };
   var dock = () => {
     const d = A.draft, i = cur(), e = d.ex[i], j = setNo(e), done = d.ex.every(full);
-    if (A.hold) {
-      const l = Math.max(0, Math.ceil((A.hold.end - Date.now()) / 1e3));
-      return `<div class="rest"><div class="r sb"><div><p class="mu sm">${T("Ұстап тұр", "Держи")}</p><b class="big" id="left">${mmss(l)}</b></div><button class="go" data-a="holdstop">${T("Тоқтату", "Стоп")}</button></div><div class="sl h"><i id="rb" style="width:${(l / A.hold.total * 100).toFixed(1)}%"></i></div></div>`;
-    }
-    if (A.rest) {
-      const l = Math.max(0, Math.ceil((A.rest.end - Date.now()) / 1e3));
-      return `<div class="rest"><div class="r sb"><div><p class="mu sm">${T("Демалыс", "Отдых")}</p><b class="big" id="left">${mmss(l)}</b></div><div class="r" style="gap:7px"><button data-a="more">+30 ${T("с", "с")}</button><button class="go" data-a="skip">${T("Өткізу", "Пропустить")}</button></div></div><div class="sl h"><i id="rb" style="width:${Math.min(100, l / A.rest.total * 100).toFixed(1)}%"></i></div>${A.rate != null ? rate() : ""}</div>`;
-    }
+    const ring = (o, name, btn, more = "") => {
+      const l = Math.max(0, (o.end - Date.now()) / 1e3);
+      return `<div class="rest"><div class="rs"><div class="rr"><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="42"/><circle id="rb" cx="48" cy="48" r="42" pathLength="100" stroke-dasharray="100 200" style="stroke-dashoffset:${(100 - Math.min(100, l / o.total * 100)).toFixed(2)}"/></svg><b class="big" id="left">${mmss(Math.ceil(l))}</b></div><div class="f1"><h3>${name}</h3><div class="r" style="gap:7px;margin-top:9px">${btn}</div></div></div>${more}</div>`;
+    };
+    if (A.hold) return ring(A.hold, T("Ұстап тұр", "Держи"), `<button class="go f1" data-a="holdstop">${T("Тоқтату", "Стоп")}</button>`);
+    if (A.rest) return ring(A.rest, T("Демалыс", "Отдых"), `<button class="f1" style="padding:0" data-a="more">+30 ${T("с", "с")}</button><button class="go" data-a="skip">${T("Өткізу", "Пропустить")}</button>`, A.rate != null ? rate() : "");
     if (done && !d.id) return `<div class="rest">${A.rate != null ? rate().replace("margin-top:13px", "") : `<h3>${T("Бәрі жасалды", "Всё сделано")}</h3>`}<button class="go wide" style="background:var(--btn);margin-top:12px" data-a="finish">${T("Жаттығуды аяқтау", "Завершить тренировку")}</button></div>`;
     const pv = `<button data-a="goex" data-v="${i - 1}" ${i ? "" : "disabled"} aria-label="${T("Алдыңғы жаттығу", "Предыдущее упражнение")}">${ic("l", 26)}</button>`, nx = `<button data-a="goex" data-v="${i + 1}" ${i < d.ex.length - 1 ? "" : "disabled"} aria-label="${T("Келесі жаттығу", "Следующее упражнение")}">${ic("r", 26)}</button>`;
     const main2 = d.id ? `<button class="go" data-a="${e.d[j] ? "undone" : "done"}">${e.d[j] ? `${j + 1}-${T("айналымды алып тастау", "й подход убрать")}` : `${j + 1}-${T("айналымды белгілеу", "й подход отметить")}`}</button>` : e.d[j] || e.pain ? `<button class="go" style="background:#3a3735" data-a="${e.pain ? "goex" : "undone"}" data-v="${i + 1}">${e.pain ? T("Келесі жаттығу", "Дальше") : `${j + 1}-${T("айналымды қайтару", "й подход отменить")}`}</button>` : logic_exports.isSec(e.id) ? `<button class="go" data-a="hold"><span class="r">${ic("play", 22)}${e.v[j]} ${T("секунд", "секунд")}</span></button>` : `<button class="go" data-a="done">${j + 1}-${T("айналым дайын", "й подход готов")}</button>`;
@@ -1694,10 +2068,10 @@
   var result = () => {
     const { w: w2, rec } = A.result, n = w2.ex.reduce((a, e) => a + e.reps.length, 0), tn = logic_exports.tons(w2);
     return [
-      ["i", `<div class="fin"><img src="img/cover/win.webp" alt=""><i class="fade"></i></div>`],
+      ["i", `<div class="fin"><img src="img/cover/win.webp" alt="">${live.ok ? `<div class="g3" data-gl="flex" data-m="win" data-h="${w2.kind === "3" ? "low" : ""}" data-t="${w2.id}"></div>` : ""}<i class="fade"></i></div>`],
       ["h", `<div class="rh" style="text-align:center;margin-top:-64px;position:relative"><h1 style="font-size:36px">${T("Жарайсың!", "Отлично!")}</h1><p class="mu" style="margin-top:6px">${dayName(w2.kind)}</p></div>`],
       ["s", `<div class="pn"><div class="st" style="grid-template-columns:repeat(3,minmax(0,1fr));text-align:center"><div><b class="big" data-n="${w2.min || 0}">${w2.min || 0}</b><p class="mu">${T("минут", "минут")}</p></div><div><b class="big" data-n="${n}">${n}</b><p class="mu">${T("айналым", "подходов")}</p></div><div><b class="big" data-n="${tn / 1e3}" data-d="1">${f(tn / 1e3, 1)}</b><p class="mu">${T("тонна", "тонн")}</p></div></div></div>`],
-      rec.length ? ["r", `<div class="pn" style="background:var(--btn)"><div class="r up">${ic("cup", 30)}<div><h3>${T("Жаңа рекорд", "Новый рекорд")}</h3><p style="margin-top:4px">${rec.map((id) => tt(EX[id].n)).join(", ")}</p></div></div></div>`] : null,
+      rec.length ? ["r", `<div class="pn" style="background:var(--btn)"><div class="r up">${live.ok ? '<span class="p3 rc"><canvas data-p3="cup" data-v="1" aria-hidden="true"></canvas></span>' : ic("cup", 30)}<div><h3>${T("Жаңа рекорд", "Новый рекорд")}</h3><p style="margin-top:4px">${rec.map((id) => tt(EX[id].n)).join(", ")}</p></div></div></div>`] : null,
       ["g", `<div class="pn"><h2>${T("Келесі жолғы мақсат", "Цели на следующий раз")}</h2><ul class="li">${w2.ex.map((e) => {
         const g2 = goal(e.id), b = badge(g2);
         return `<li><div class="r sb"><b style="font-weight:600">${tt(EX[e.id].n)}</b>${b ? `<span class="tag ${g2.up > 0 ? "hot" : ""}">${b}</span>` : ""}</div><p class="mu sm" style="margin-top:4px">${target(g2)}${whyNow(g2) ? ". " + whyNow(g2) : ""}</p></li>`;
@@ -1724,7 +2098,7 @@
       () => `<h1>${T("Денсаулық", "Здоровье")}</h1><p>${T("Жүрек, қан қысымы, буын ауруы немесе жарақат бар ма?", "Есть болезни сердца, давление, проблемы с суставами или травмы?")}</p>${seg("obset", [["sick:0", T("Жоқ", "Нет")], ["sick:1", T("Бар", "Есть")]], "sick:" + o.sick)}${o.sick ? `<p class="warn" style="background:#1b1a19">${ic("pain", 26)}<span>${T("Алдымен дәрігермен кеңес. Бастапқы салмақтарды жеңіл қоямын.", "Сначала посоветуйся с врачом. Стартовые веса поставлю лёгкие.")}</span></p>` : `<p>${T("Креатин ішесің бе?", "Принимаешь креатин?")}</p>${seg("obset", [["creOn:0", T("Жоқ", "Нет")], ["creOn:1", T("Иә", "Да")]], "creOn:" + o.creOn)}`}${next(T("Жоспарымды көрсет", "Показать мой план"))}`,
       () => `<h1>${c2.p.name ? esc(c2.p.name) + ", " : ""}${T("жоспарың дайын", "план готов")}</h1><div class="pn" style="margin:0"><div class="st"><div><b class="big">${f(c2.kcal)}</b><p class="mu">${T("ккал күніне", "ккал в день")}</p></div><div><b class="big">${f(c2.protein)}<small> ${T("г", "г")}</small></b><p class="mu">${T("ақуыз", "белок")}</p></div><div><b class="big">${f(c2.waterMl / 1e3)}<small> л</small></b><p class="mu">${T("су", "вода")}</p></div><div><b class="big">${kgs(c2.goal)}</b><p class="mu">${T("мақсат", "цель")}</p></div></div></div><p class="mu sm">${T(`Аптасына ${c2.wdays.length} жаттығу: кеуде, арқа, аяқ кезектесіп отырады.`, `Тренировок в неделю: ${c2.wdays.length}. Грудь, спина и ноги чередуются.`)}</p>${next(T("Кеттік", "Поехали"))}`
     ][s]();
-    return [["ob" + s, `<div class="ob dark"><div class="bg"><img src="img/cover/splash.webp" alt=""></div>${s ? `<div class="obd">${Array.from({ length: N }, (_, i) => `<i class="${i < s ? "y" : ""}"></i>`).join("")}</div>` : ""}${body}</div>`]];
+    return [["obg", `<div class="obg"><img src="img/cover/splash.webp" alt="">${live.ok ? `<div class="g3" data-gl="${s === N ? "flex" : "idle"}" data-m="${s === N ? "win" : "ob"}"></div>` : ""}</div>`], ["ob" + s, `<div class="ob dark">${s ? `<div class="obd">${Array.from({ length: N }, (_, i) => `<i class="${i < s ? "y" : ""}"></i>`).join("")}</div>` : ""}${body}</div>`]];
   };
   var obErr = (o) => {
     const n = logic_exports.num, bad = (v, a, b) => {
@@ -1737,119 +2111,269 @@
     return null;
   };
 
-  // ../../app/js/film.js
-  var FRAMES = { n: 20, cols: 5, w: 720, h: 540 };
-  var ALT = 16;
-  var main = /* @__PURE__ */ new Set(["bench", "incline", "press", "lateral", "tri", "pull", "row", "cable", "face", "curl", "squat", "rdl", "legpress", "legcurl", "calf", "plank"]);
-  var frames = (id) => main.has(id) ? FRAMES.n : ALT;
-  var sheets2 = {};
-  var sheet = (id) => sheets2[id] || (sheets2[id] = (() => {
-    const o = { ok: false, img: new Image() };
-    o.img.decoding = "async";
-    o.img.onload = () => {
-      (o.img.decode?.() || Promise.resolve()).catch(() => {
-      }).then(() => {
-        o.ok = true;
-        draw(true);
-      });
-    };
-    o.img.onerror = () => {
-      delete sheets2[id];
-    };
-    const old = Object.keys(sheets2);
-    if (old.length > 3) delete sheets2[old[0]];
-    o.img.src = `img/ex/${id}.webp`;
-    return o;
-  })());
-  var preload = (id) => {
-    if (EX[id]) sheet(id);
-  };
-  var film = { on: ls.get("film") ?? !matchMedia("(prefers-reduced-motion:reduce)").matches, slow: false, t: 0, drag: null };
-  var UP = 1250;
-  var DOWN = 2150;
-  var HOLD = 380;
-  var REST = 520;
-  var LOOP = UP + DOWN + HOLD + REST;
-  var ease = (q) => {
-    q = Math.max(0, Math.min(1, q));
-    return q * q * (3 - 2 * q);
-  };
-  var phase = (id, ms) => {
-    const E = EX[id], x = ms % LOOP, a = E.low ? DOWN : UP, b = E.low ? UP : DOWN;
-    if (E.hold) return [0.5 - 0.5 * Math.cos(ms / 1500), 0];
-    if (x < a) return [ease(x / a), 0];
-    if (x < a + HOLD) return [1, 1];
-    if (x < a + HOLD + b) return [1 - ease((x - a - HOLD) / b), 1];
-    return [0, 0];
-  };
-  var paint = (c2, id, q) => {
-    const s = sheet(id);
-    if (!s.ok) return;
-    const n = frames(id), { w: w2, h } = FRAMES, cols = n === ALT ? 4 : FRAMES.cols, x = c2.getContext("2d"), f2 = q * (n - 1), i = Math.floor(f2), k = f2 - i;
-    const put2 = (j, a) => {
-      x.globalAlpha = a;
-      x.drawImage(s.img, j % cols * w2, Math.floor(j / cols) * h, w2, h, 0, 0, w2, h);
-    };
-    x.globalCompositeOperation = "copy";
-    put2(i, 1);
-    x.globalCompositeOperation = "source-over";
-    if (k > 0.02 && i + 1 < n) put2(i + 1, k);
-    x.globalAlpha = 1;
-    c2.dataset.ok = 1;
-  };
-  var last = 0;
-  function draw(force) {
-    const vis = [...document.querySelectorAll("canvas[data-film]")].filter((c2) => {
-      const b = c2.getBoundingClientRect();
-      return b.width && b.bottom > 0 && b.top < innerHeight;
-    });
-    if (!vis.length) return;
-    for (const c2 of vis) {
-      const id = c2.dataset.film, [q, k] = phase(id, film.t), v = film.drag ?? q, key = v.toFixed(3);
-      if (force || c2.dataset.q !== key) {
-        c2.dataset.q = key;
-        paint(c2, id, v);
-      }
-      film.cue?.(c2, id, k);
+  // ../../app/js/motion.js
+  var an = (e, k, o) => {
+    try {
+      return e.animate(k, { easing: "cubic-bezier(.2,.85,.25,1)", fill: "both", ...o });
+    } catch (x) {
+      return null;
     }
-  }
-  var loop = (ts) => {
-    requestAnimationFrame(loop);
-    const d = ts - last;
-    if (d < 24) return;
-    last = ts;
-    if (document.hidden) return;
-    if (film.on && film.drag == null) film.t += Math.min(d, 100) * (film.slow ? 0.4 : 1);
-    draw();
   };
-  requestAnimationFrame(loop);
-  var toggle = () => {
-    film.on = !film.on;
-    ls.set("film", film.on);
+  var io = null;
+  var reveal = (root) => {
+    if (calm || !("IntersectionObserver" in window)) return;
+    io ??= new IntersectionObserver((es) => es.forEach((x) => {
+      if (!x.isIntersecting && x.boundingClientRect.top > 0) return;
+      io.unobserve(x.target);
+      x.target.classList.add("in");
+      setTimeout(() => x.target.classList.remove("rv", "in"), 950);
+    }), { rootMargin: "0px 0px -6% 0px" });
+    for (const e of root.children) if (e.childElementCount && e.getBoundingClientRect().top > innerHeight * 0.94) {
+      e.classList.add("rv");
+      io.observe(e);
+    }
   };
-  var grab = null;
-  document.addEventListener("pointerdown", (e) => {
-    const c2 = e.target.closest?.("canvas[data-film]");
-    if (c2) grab = { c: c2, x: e.clientX, q: +c2.dataset.q || 0, id: e.pointerId, moved: false };
-  });
-  document.addEventListener("pointermove", (e) => {
-    if (!grab || e.pointerId !== grab.id) return;
-    const dx = e.clientX - grab.x;
-    if (Math.abs(dx) > 6) grab.moved = true;
-    if (grab.moved) film.drag = Math.max(0, Math.min(1, grab.q + dx / (grab.c.clientWidth * 0.6)));
-  });
-  var end = (e) => {
-    if (!grab || e.pointerId !== grab.id) return;
-    const g2 = grab;
-    grab = null;
-    if (!g2.moved) {
-      if (e.type === "pointerup") film.tap?.(g2.c);
+  var tilt = () => {
+    if (calm) return;
+    let c2 = null;
+    const off = () => {
+      if (!c2) return;
+      c2.classList.remove("ti");
+      c2.style.removeProperty("--rx");
+      c2.style.removeProperty("--ry");
+      c2 = null;
+    };
+    document.addEventListener("pointerdown", (e) => {
+      off();
+      c2 = e.target.closest?.(".tile,.fd button,.opt,.bd button,.hero");
+      if (!c2 || e.target.closest(".hero .go,[data-gl],canvas[data-drag]")) {
+        c2 = null;
+        return;
+      }
+      const b = c2.getBoundingClientRect(), k = c2.classList.contains("hero") ? 5 : 11;
+      c2.style.setProperty("--ry", ((e.clientX - b.left) / b.width - 0.5) * k * 2 + "deg");
+      c2.style.setProperty("--rx", (0.5 - (e.clientY - b.top) / b.height) * k * 2 + "deg");
+      c2.classList.add("ti");
+    }, { passive: true });
+    for (const n of ["pointerup", "pointercancel", "scroll"]) addEventListener(n, off, { passive: true, capture: true });
+  };
+  var burst = (el, n = 14, c2 = ["#de452b", "#ff8d74", "#0d0d0d"]) => {
+    if (calm || !el) return;
+    const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, h = document.createElement("div");
+    h.className = "bu";
+    h.style.cssText = `left:${x}px;top:${y}px`;
+    const top2 = document.getElementById("sheet");
+    (top2.open ? top2 : document.body).append(h);
+    const R = Math.max(b.width, b.height) * 0.5;
+    const r = document.createElement("i");
+    r.className = "rg";
+    h.append(r);
+    an(r, [{ transform: "translate(-50%,-50%) scale(.3)", opacity: 1 }, { transform: `translate(-50%,-50%) scale(${(R / 20 + 1.3).toFixed(2)})`, opacity: 0 }], { duration: 620 });
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement("i"), a = i / n * 6.283 + Math.random() * 0.4, d = R + 22 + Math.random() * 30;
+      s.style.background = c2[i % c2.length];
+      h.append(s);
+      an(s, [{ transform: `translate(${Math.cos(a) * R * 0.6}px,${Math.sin(a) * R * 0.6}px) rotate(${a}rad) scale(1)`, opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d + 14}px) rotate(${a + 2}rad) scale(.2)`, opacity: 0 }], { duration: 620 + Math.random() * 260 });
+    }
+    setTimeout(() => h.remove(), 950);
+  };
+  var fly = (img, to) => {
+    if (calm || !img || !to) return;
+    const a = img.getBoundingClientRect(), b = to.getBoundingClientRect(), c2 = img.cloneNode(), dx = b.left + b.width / 2 - a.left - a.width / 2, dy = Math.max(-innerHeight * 0.9, b.top + b.height / 2 - a.top - a.height / 2);
+    c2.removeAttribute("loading");
+    c2.className = "fly";
+    c2.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
+    document.body.append(c2);
+    const K = Array.from({ length: 9 }, (_, i) => {
+      const t = i / 8;
+      return { transform: `translate(${dx * t}px,${dy * t - Math.sin(t * Math.PI) * 70}px) rotate(${t * 220}deg) scale(${1 + Math.sin(t * Math.PI) * 0.35 - t * 0.55})`, opacity: t > 0.9 ? 0 : 1 };
+    });
+    const m = an(c2, K, { duration: 620, easing: "cubic-bezier(.4,.1,.5,1)" });
+    if (m) m.onfinish = () => c2.remove();
+    else c2.remove();
+    an(img, [{ transform: "scale(.6)" }, { transform: "scale(1.12)", offset: 0.55 }, { transform: "scale(1)" }], { duration: 480 });
+  };
+  var pop = (e, s = 1.14) => e && !calm && an(e, [{ transform: "scale(1)" }, { transform: `scale(${s})`, offset: 0.35 }, { transform: "scale(1)" }], { duration: 420, fill: "none" });
+  var shake = (e) => e && !calm && an(e, [0, -9, 8, -6, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 380, fill: "none" });
+  var iris = (from, go2) => {
+    if (calm || !from) {
+      go2();
       return;
     }
-    film.drag = null;
+    const b = from.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, d = document.createElement("div"), r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20;
+    d.className = "iris";
+    document.body.append(d);
+    const m = an(d, [{ clipPath: `circle(${b.height / 2}px at ${x}px ${y}px)` }, { clipPath: `circle(${r}px at ${x}px ${y}px)` }], { duration: 400, easing: "cubic-bezier(.5,0,.3,1)" });
+    let ran = false;
+    const end2 = () => {
+      if (ran) return;
+      ran = true;
+      go2();
+      const o = an(d, [{ opacity: 1 }, { opacity: 0 }], { duration: 240 });
+      if (o) o.onfinish = () => d.remove();
+      setTimeout(() => d.remove(), 400);
+    };
+    if (m) m.onfinish = end2;
+    setTimeout(end2, 520);
   };
-  document.addEventListener("pointerup", end);
-  document.addEventListener("pointercancel", end);
+  var DR = /* @__PURE__ */ new WeakMap();
+  var drums = (root) => root.querySelectorAll("canvas[data-rul]").forEach((c2) => {
+    if (!DR.has(c2)) DR.set(c2, drum(c2));
+    else DR.get(c2)();
+  });
+  var drum = (c2) => {
+    const inp2 = () => document.getElementById(c2.dataset.rul), S2 = +c2.dataset.st, lo = +c2.dataset.min, hi = +c2.dataset.max, big = +c2.dataset.big || 10, d = +c2.dataset.d || 0, PX = 13;
+    let v = 0, vel = 0, id = null, x0 = 0, t0 = 0, raf = 0, last2 = null, own = false;
+    const rd = () => {
+      const n = parseFloat(String(inp2()?.value ?? "").replace(",", ".").replace(/\s/g, ""));
+      return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
+    };
+    const put2 = () => {
+      const n = Math.round(v / S2) * S2, s = f(n, d);
+      if (last2 !== s) {
+        if (last2 != null) hap();
+        last2 = s;
+        own = true;
+        const e = inp2();
+        if (e) {
+          e.value = s;
+          e.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        own = false;
+      }
+    };
+    const draw2 = () => {
+      const w2 = c2.clientWidth, h = c2.clientHeight, r = Math.min(3, devicePixelRatio || 1);
+      if (!w2) return;
+      if (c2.width !== Math.round(w2 * r)) {
+        c2.width = Math.round(w2 * r);
+        c2.height = Math.round(h * r);
+      }
+      const x = c2.getContext("2d");
+      x.setTransform(r, 0, 0, r, 0, 0);
+      x.clearRect(0, 0, w2, h);
+      const R = w2 * 0.5, n = Math.ceil(R * 1.5 / PX), m = Math.round(v / S2), ink = getComputedStyle(c2).color;
+      x.textAlign = "center";
+      x.lineCap = "round";
+      for (let i = m - n; i <= m + n; i++) {
+        const q = i * S2;
+        if (q < lo - 1e-6 || q > hi + 1e-6) continue;
+        const a = (i - v / S2) * PX / R;
+        if (Math.abs(a) > 1.5) continue;
+        const X = w2 / 2 + Math.sin(a) * R, k = Math.cos(a), B = i % big === 0, M2 = i % (big / 2) === 0;
+        x.globalAlpha = k * k * (B ? 1 : 0.5);
+        x.strokeStyle = ink;
+        x.lineWidth = (B ? 2.6 : 1.8) * Math.max(0.35, k);
+        x.beginPath();
+        x.moveTo(X, 8);
+        x.lineTo(X, 8 + (B ? 30 : M2 ? 22 : 15));
+        x.stroke();
+        if (B) {
+          x.save();
+          x.translate(X, h - 7);
+          x.scale(Math.max(0.2, k), 1);
+          x.font = '700 14px "Inter Tight",system-ui,sans-serif';
+          x.fillStyle = ink;
+          x.fillText(f(q, S2 * big < 1 ? 1 : 0), 0, 0);
+          x.restore();
+        }
+      }
+      x.globalAlpha = 1;
+      x.fillStyle = "#de452b";
+      x.beginPath();
+      x.roundRect(w2 / 2 - 2, 2, 4, 42, 2);
+      x.fill();
+    };
+    const step2 = () => {
+      raf = 0;
+      if (id == null) {
+        if (Math.abs(vel) > 0.02) {
+          v += vel;
+          vel *= 0.945;
+          if (v < lo || v > hi) {
+            v = Math.min(hi, Math.max(lo, v));
+            vel = 0;
+          }
+        } else {
+          vel = 0;
+          const n = Math.round(v / S2) * S2;
+          v += (n - v) * 0.28;
+          if (Math.abs(n - v) < S2 * 0.02) {
+            v = n;
+            put2();
+            draw2();
+            return;
+          }
+        }
+        put2();
+      }
+      draw2();
+      raf = requestAnimationFrame(step2);
+    };
+    c2.addEventListener("pointerdown", (e) => {
+      id = e.pointerId;
+      x0 = e.clientX;
+      t0 = performance.now();
+      vel = 0;
+      try {
+        c2.setPointerCapture(id);
+      } catch (q) {
+      }
+      if (!raf) raf = requestAnimationFrame(step2);
+    });
+    c2.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== id) return;
+      const dx = e.clientX - x0, t = performance.now(), g2 = -dx / PX * S2;
+      x0 = e.clientX;
+      v = Math.min(hi, Math.max(lo, v + g2));
+      vel = vel * 0.5 + g2 / Math.max(8, t - t0) * 16 * 0.5;
+      t0 = t;
+      put2();
+    });
+    const up = (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      if (performance.now() - t0 > 90 || calm) vel = 0;
+      if (!raf) raf = requestAnimationFrame(step2);
+    };
+    c2.addEventListener("pointerup", up);
+    c2.addEventListener("pointercancel", up);
+    const sync2 = () => {
+      if (own || id != null || vel) return;
+      const n = rd();
+      if (last2 === null) {
+        v = n;
+        last2 = f(n, d);
+        draw2();
+        if (!calm) {
+          v = Math.max(lo, n - S2 * 14);
+          const t12 = performance.now(), a2 = v, go3 = (t) => {
+            if (id != null) return;
+            const q = Math.min(1, (t - t12) / 620);
+            v = a2 + (n - a2) * (1 - (1 - q) ** 4);
+            draw2();
+            if (q < 1) requestAnimationFrame(go3);
+          };
+          requestAnimationFrame(go3);
+        }
+        return;
+      }
+      last2 = f(n, d);
+      const a = v, t1 = performance.now(), go2 = (t) => {
+        if (id != null) return;
+        const q = Math.min(1, (t - t1) / 240);
+        v = a + (n - a) * (1 - (1 - q) ** 3);
+        draw2();
+        if (q < 1) requestAnimationFrame(go2);
+      };
+      requestAnimationFrame(go2);
+    };
+    document.addEventListener("input", (e) => {
+      if (e.target === inp2()) sync2();
+    });
+    sync2();
+    return sync2;
+  };
 
   // ../../app/js/app.js
   var { today: today4, add: add3, num: num2 } = logic_exports;
@@ -1857,45 +2381,81 @@
   var dark = () => A.ob || A.result || A.run && A.draft;
   var VIEWS = { home, gym, food, grow, set };
   var was = "";
-  var seen = today4();
+  var seen2 = today4();
+  var order = 0;
+  var got = null;
+  var ready2 = (id) => live.ok ? ahead(id) : preload(id);
+  var nav = () => {
+    const n = $("nav"), i = TABS.findIndex((t) => t[0] === A.tab);
+    if (n._l !== L.i) {
+      n._l = L.i;
+      n.innerHTML = '<i class="pill"></i>' + TABS.map(([h, k, t]) => `<a href="#${h}">${ic(k, 24)}${t()}</a>`).join("");
+    }
+    n.classList.toggle("no", i < 0);
+    if (i >= 0) n.style.setProperty("--i", i);
+    [...n.querySelectorAll("a")].forEach((a, k) => {
+      a.classList.toggle("on", k === i);
+      k === i ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+    });
+  };
+  var cheer = () => {
+    const g2 = goals(today4()).filter((x) => x.v >= x.m).map((x) => x.k), k = today4();
+    if (got && got.k === k && A.tab === "home" && !A.run) g2.filter((x) => !got.g.includes(x)).forEach((x) => {
+      const e = M.querySelector(`.gl [data-v="${x}"] i`);
+      if (e) setTimeout(() => {
+        burst(e);
+        pop(e, 1.1);
+      }, 260);
+    });
+    got = { k, g: g2 };
+  };
   var render = () => {
     fresh();
     if (firstRun() && !A.ob) A.ob = ob0();
     if (A.ob && S.app.profile) A.ob = null;
-    const mode = A.ob ? "ob" : A.result ? "res" : A.run && A.draft ? "run" : A.tab, key = mode + (mode === "run" ? cur() : mode === "ob" ? A.ob.s : "");
+    const mode = A.ob ? "ob" : A.result ? "res" : A.run && A.draft ? "run" : A.tab, key2 = mode + (mode === "run" ? cur() : mode === "ob" ? A.ob.s : ""), first = was !== key2;
     document.body.className = dark() ? "dark" : "";
     $("tc").content = dark() ? "#000000" : "#ebeae8";
-    if (was !== key) {
-      M.className = "nu";
+    if (first) {
+      const o = mode === "run" ? cur() + 100 : mode === "ob" ? A.ob.s : TABS.findIndex((t) => t[0] === mode);
+      M.style.setProperty("--dx", (was && o !== order ? Math.sign(o - order) * 34 : 0) + "px");
+      order = o;
+      M.className = mode === "run" && was.startsWith("run") ? "nx" : "nu";
       scrollTo(0, 0);
       clearTimeout(render.t);
-      render.t = setTimeout(() => M.className = "", 650);
+      render.t = setTimeout(() => M.className = "", 900);
     }
     mount(M, mode === "ob" ? start() : mode === "res" ? result() : mode === "run" ? run() : VIEWS[mode]());
     const dk = $("dock");
     dk.hidden = !(mode === "run" || mode === "res");
     if (!dk.hidden) mount(dk.firstElementChild, [["d", mode === "res" ? resultDock() : dock()]]);
     M.style.paddingBottom = dk.hidden ? "" : dk.offsetHeight + 8 + "px";
-    $("nav").innerHTML = TABS.map(([h, i, n]) => `<a href="#${h}" class="${h === A.tab ? "on" : ""}" ${h === A.tab ? 'aria-current="page"' : ""}>${ic(i, 24)}${n()}</a>`).join("");
-    const first = was !== key;
-    was = key;
+    nav();
+    was = key2;
     if (first && mode === "res") {
       countUp(M);
       if (A.result.rec.length || works().length === 1) setTimeout(confetti, 350);
     }
-    if (first && mode === "run") {
-      preload(A.draft.ex[cur()].id);
-      setTimeout(() => A.draft && preload(A.draft.ex[cur() + 1]?.id), 1500);
+    if (first && VIEWS[mode]) reveal(M);
+    if (ok()) cheer();
+    if (mode === "run" && (first || A.rest)) {
+      if (!live.ok) preload(A.draft.ex[cur()].id);
+      setTimeout(() => A.draft && EX[A.draft.ex[cur() + 1]?.id] && ready2(A.draft.ex[cur() + 1].id), 1500);
     }
     drawSheet();
     note();
+    drums(document);
+    sync();
     if (PWA) watch();
   };
   var note = () => {
     const n = $("note"), sp = $("splash");
-    if (sp && (ok() || st.late)) {
-      sp.classList.add("bye");
-      setTimeout(() => sp.remove(), 420);
+    if (sp && !sp._b && (ok() || st.late)) {
+      sp._b = 1;
+      setTimeout(() => {
+        sp.classList.add("bye");
+        setTimeout(() => sp.remove(), 460);
+      }, calm ? 0 : Math.max(0, 900 - performance.now()));
     }
     if (st.failed) {
       n.hidden = false;
@@ -1924,9 +2484,10 @@
   };
   var shut = 0;
   var drawSheet = () => {
-    const e = $("sheet");
+    const e = $("sheet"), H = document.documentElement;
     if (!A.sheet) {
       if (e.open && !shut) {
+        H.classList.remove("on-sh");
         e.classList.add("bye");
         shut = setTimeout(() => {
           shut = 0;
@@ -1936,11 +2497,12 @@
           document.body.append($("toast"));
           $("shc")._c = null;
           $("shc").innerHTML = "";
-        }, 210);
+          sync();
+        }, 260);
       }
       return;
     }
-    const s = sheets[A.sheet.n]?.(A.sheet);
+    const s = sheets2[A.sheet.n]?.(A.sheet);
     if (!s) {
       A.sheet = null;
       return drawSheet();
@@ -1956,8 +2518,10 @@
     $("sht").textContent = s.t;
     mount($("shc"), s.p.filter(Boolean));
     if (!e.open) {
+      M.style.transformOrigin = `50% ${scrollY + innerHeight * 0.4}px`;
       e.showModal();
       $("shc").scrollTop = 0;
+      H.classList.add("on-sh");
     }
   };
   var open = (n, v) => {
@@ -2003,10 +2567,12 @@
       if (y0 == null) return;
       dy = Math.max(0, x.clientY - y0);
       e.style.transform = `translateY(${dy}px)`;
+      e.style.transition = "none";
     });
     const up = () => {
       if (y0 == null) return;
       y0 = null;
+      e.style.transition = "";
       if (dy > 110 || dy > 30 && dy / (Date.now() - t0) > 0.5) close();
       else e.style.transform = "";
     };
@@ -2059,20 +2625,26 @@
     if (A.run && A.draft && !A.draft.id && $("el")) $("el").textContent = mmss((Date.now() - A.draft.t0) / 1e3);
     const c2 = A.hold || A.rest;
     if (!c2) return;
-    const l = (c2.end - Date.now()) / 1e3;
+    const l = (c2.end - Date.now()) / 1e3, n = Math.ceil(l);
     if (l > 0) {
+      if (A.rest) heat(Math.min(1, l / c2.total));
       if ($("left")) {
-        $("left").textContent = mmss(Math.ceil(l));
-        $("rb").style.width = Math.min(100, l / c2.total * 100) + "%";
+        $("left").textContent = mmss(n);
+        $("rb").style.strokeDashoffset = 100 - Math.min(100, l / c2.total * 100);
+        if (n <= 3 && c2.n !== n) {
+          c2.n = n;
+          pop($("left"), 1.22);
+          if (cfg().sound) beep(620);
+        }
       }
       return;
     }
     if (cfg().sound) beep(880, 2);
     hap();
     if (A.hold) {
-      const n = A.hold.total;
+      const n2 = A.hold.total;
       A.hold = null;
-      setDone(n);
+      setDone(n2);
       return;
     }
     A.rest = null;
@@ -2081,18 +2653,18 @@
     if (!document.hidden) toast(T("Демалыс бітті, келесі айналым", "Отдых окончен, следующий подход"));
   };
   setInterval(tick, 250);
-  var roll = () => {
-    if (seen !== today4()) {
-      seen = today4();
+  var roll2 = () => {
+    if (seen2 !== today4()) {
+      seen2 = today4();
       A.calM = 0;
       A.fday = null;
       render();
     }
   };
-  setInterval(roll, 2e4);
+  setInterval(roll2, 2e4);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
-    roll();
+    roll2();
     tick();
     if (A.run && A.draft) wake(true);
   });
@@ -2134,7 +2706,7 @@
       A.kind = b.v;
       render();
     },
-    start(b) {
+    start(b, e) {
       if (!A.draft) {
         if (!ok()) {
           toast(T("Деректер жүктелгенше күте тұр.", "Подожди, данные загружаются."));
@@ -2156,7 +2728,7 @@
       A.run = true;
       A.rest = A.hold = A.rate = null;
       wake(true);
-      render();
+      iris(e, render);
     },
     goex(b) {
       const n = +b.v;
@@ -2187,10 +2759,14 @@
     },
     done() {
       audio();
+      const e = M.querySelectorAll(".sets button")[setNo(ex())];
+      burst(e, 12, ["#de452b", "#ff8d74", "#ffffff"]);
+      pop(e, 1.2);
       setDone();
     },
     undone() {
       const e = ex();
+      hap();
       e.d[setNo(e)] = 0;
       A.rest = null;
       A.rate = null;
@@ -2313,6 +2889,34 @@
       if (cfg().sound) beep(660, 3);
       render();
     },
+    mapm(b) {
+      A.mapm = b.v;
+      render();
+    },
+    mus(b, e) {
+      A.mus = A.mus === b.v ? null : b.v;
+      if (A.mus) face(SIDE[b.v] || 0);
+      hap();
+      render();
+      if (e) mid(e);
+    },
+    view() {
+      const n = view();
+      if (n) {
+        const c2 = document.querySelector("#sheet[open] [data-cue]") || A.run && document.querySelector("main [data-cue]");
+        hap();
+        if (c2) {
+          const v = document.createElement("span");
+          v.className = "vw";
+          v.textContent = n;
+          c2.after(v);
+          setTimeout(() => v.remove(), 1100);
+        }
+      }
+    },
+    badgeopen(b) {
+      open("badge", b.v);
+    },
     okres() {
       A.result = null;
       go("home");
@@ -2342,7 +2946,7 @@
       toast(T("Өшірілді", "Удалено"));
     },
     exopen(b) {
-      preload(b.v);
+      ready2(b.v);
       open("ex", b.v);
     },
     film() {
@@ -2413,7 +3017,7 @@
       A.fday = b.v === today4() ? null : b.v;
       go("food");
     },
-    eat(b) {
+    eat(b, e) {
       const d = fd(), m = mealNow();
       A.meal = m;
       const own = b.v.startsWith("x:") && cfg().foods[+b.v.slice(2)], done = undoable(d, own ? own.n : `${tt(FOOD[b.v].n)}: +${f(FOOD[b.v].p)} ${T("г ақуыз", "г белка")}`);
@@ -2426,6 +3030,8 @@
         saveDay(d, { items: it });
       } else addFood(d, m, b.v);
       done();
+      const im = e?.querySelector("img"), to = $("tbl");
+      fly(im, to && to.getBoundingClientRect().bottom > 0 ? to : document.querySelector("#nav a.on"));
     },
     undo() {
       const u = A.undo;
@@ -2671,6 +3277,11 @@
       }
       saveCfg({ wdays: n, week: n.length });
     },
+    g3() {
+      power(!live.ok);
+      render();
+      toast(live.ok ? T("3D қосылды", "3D включён") : T("3D өшірілді, батарея үнемделеді", "3D выключен, батарея экономится"));
+    },
     snd() {
       saveCfg({ sound: !cfg().sound });
       audio();
@@ -2738,6 +3349,7 @@
     obnext() {
       const o = A.ob, e = obErr(o);
       if (e) {
+        shake($("ob-" + e[0]) || M.querySelector(".ob h1"));
         toast(e[1]);
         if (e[0]) $("ob-" + e[0])?.focus();
         return;
@@ -2809,6 +3421,21 @@
   };
   film.tap = () => act.film();
   A.play = film.on;
+  live.tint = (m) => m === "win" && A.result ? tintWork(A.result.w) : tintOf();
+  live.fail = () => render();
+  live.pick = (m) => {
+    A.mus = m || null;
+    if (m) hap();
+    render();
+    const c2 = m && M.querySelector(`.map .chips [data-v="${m}"]`);
+    if (c2) mid(c2);
+  };
+  live.tap = (b) => {
+    const m = b?.dataset.m;
+    if (m === "lift") act.film();
+    else if (m === "hero") act.exopen({ v: b.dataset.gl });
+  };
+  tilt();
   var statics = () => {
     document.documentElement.lang = L.i ? "ru" : "kk";
     $("nav").setAttribute("aria-label", T("Бөлімдер", "Разделы"));
@@ -2861,6 +3488,10 @@
     });
     window.pwa?.();
   }
+  M.addEventListener("click", (e) => {
+    const g2 = e.target.closest?.(".gl button");
+    if (g2) poke(g2.querySelector("canvas"));
+  });
   statics();
   {
     const h = location.hash.slice(1);
